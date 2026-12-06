@@ -205,6 +205,37 @@ describe('局進行', () => {
     expect(result.players.map((player) => player.score)).toEqual([24_300, 26_200, 24_500]);
   });
 
+  it.each([0, 1, 2, 3])('関東三麻の%d本場はツモ各100点、ロン300点ずつ加算する', (honba) => {
+    const sanma = state({ playerCount: 3, players: structuredClone(players.slice(0, 3)), honba });
+    const tsumo = run(sanma, {
+      type: 'WIN', method: 'TSUMO',
+      winners: [{ playerId: 'b', value: simpleHand }],
+    }).state;
+    expect(tsumo.players.map((player) => player.score)).toEqual([
+      24_500 - 100 * honba, 25_800 + 200 * honba, 24_700 - 100 * honba,
+    ]);
+    const ron = run(sanma, {
+      type: 'WIN', method: 'RON', loserId: 'c',
+      winners: [{ playerId: 'b', value: simpleHand }],
+    }).state;
+    expect(ron.players.map((player) => player.score)).toEqual([
+      25_000, 26_000 + 300 * honba, 24_000 - 300 * honba,
+    ]);
+  });
+
+  it('関西・ツモ損なしの本場は従来どおり計算する', () => {
+    const sanma = state({ playerCount: 3, players: structuredClone(players.slice(0, 3)), honba: 1 });
+    for (const [sanmaRule, payerHonba] of [['Kansai', 100], ['NoTsumoLoss', 200]] as const) {
+      const rules = { ...getDefaultRules(3), sanmaRule };
+      const win = applyRoundAction(sanma, rules, {
+        type: 'WIN', method: 'TSUMO', winners: [{ playerId: 'a', value: simpleHand }],
+      }, { id: 'e', matchId: 'm', halfGameId: 'h' }).state;
+      expect(win.players.map((player) => player.score)).toEqual([
+        26_000 + payerHonba * 2, 24_500 - payerHonba, 24_500 - payerHonba,
+      ]);
+    }
+  });
+
   it('三麻の四槓散了を許可し、四風連打を拒否する', () => {
     const sanma = state({ playerCount: 3, players: structuredClone(players.slice(0, 3)) });
     expect(run(sanma, { type: 'ABORTIVE_DRAW', reason: 'FOUR_KANS' }, 3).state.honba).toBe(1);

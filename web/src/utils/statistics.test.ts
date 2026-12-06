@@ -6,6 +6,35 @@ import { calculateSettlement } from './settlement';
 import { calculatePlayerStatistics } from './statistics';
 
 describe('個人戦績', () => {
+  it('関東三麻の過去のツモ結果を保存された点数変動から集計する', () => {
+    const rules = getDefaultRules(3);
+    const before: RoundState = {
+      playerCount: 3, players: ['a', 'b', 'c'].map((id) => ({ id, name: id, score: 35000 })),
+      dealerIndex: 0, roundWind: 0, roundNumber: 1, honba: 1, kyotaku: 0, ended: false,
+    };
+    const transition = applyRoundAction(before, rules, {
+      type: 'WIN', method: 'TSUMO', winners: [{ playerId: 'b', value: { kind: 'HAN_FU', han: 1, fu: 30 } }],
+      riichiPlayerIds: ['b'],
+    }, { id: 'win', matchId: 'm', halfGameId: 'h' });
+    const half: HalfGame = {
+      id: 'h', number: 1, startedAt: transition.event.occurredAt, status: 'SETTLED',
+      state: transition.state, settlement: calculateSettlement(transition.state, rules),
+    };
+    const match: Match = {
+      id: 'm', title: 'test', status: 'FINISHED', createdAt: transition.event.occurredAt,
+      updatedAt: transition.event.occurredAt, rules,
+      players: before.players.map(({ id, name }) => ({ id, name })), halfGames: [half],
+    };
+    const stats = (event: RoundEvent) => calculatePlayerStatistics([match], new Map([['h', [event]]]))
+      .find((player) => player.playerId === 'b')!;
+    expect(stats(transition.event).averageAgariPoints).toBe(2000);
+    const legacy = structuredClone(transition.event);
+    legacy.scoreDeltas.b += 200;
+    expect(stats(legacy).averageAgariPoints).toBe(2200);
+    delete legacy.scoreDeltas.b;
+    expect(stats(legacy).agariDataComplete).toBe(false);
+  });
+
   it('精算済み局だけを集計し、アガリ点に本場・供託を含めてリーチ支出を除外する', () => {
     const rules = getDefaultRules(4);
     const initial: RoundState = {

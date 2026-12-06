@@ -36,6 +36,11 @@ export function getSanmaRule(rule: SanmaRule) {
   return found;
 }
 
+export function getSanmaTsumoHonbaPerPayer(rule: SanmaRule, honba: number): number {
+  if (rule === 'Kanto') return honba * 100;
+  return Math.ceil((getSanmaRule(rule).honbaPoints * honba / 2) / 100) * 100;
+}
+
 export function validateRules(rules: GameRules): void {
   if (rules.playerCount !== 3 && rules.playerCount !== 4) throw new Error('Player count must be three or four.');
   if (!Number.isSafeInteger(rules.initialPoints) || rules.initialPoints <= 0 || rules.initialPoints % 100 !== 0) {

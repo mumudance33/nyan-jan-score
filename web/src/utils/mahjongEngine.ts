@@ -7,7 +7,7 @@ import type {
   RoundState,
   WinHandValue,
 } from '../types/mahjong';
-import { getSanmaRule, validateRules } from '../constants/rules';
+import { getSanmaRule, getSanmaTsumoHonbaPerPayer, validateRules } from '../constants/rules';
 
 const WINDS = ['E', 'S', 'W', 'N'] as const;
 const LIMIT_BASE_POINTS: Record<NonNullable<WinHandValue['limit']>, number> = {
@@ -280,7 +280,7 @@ function applyWin(state: RoundState, rules: GameRules, action: Extract<RoundActi
       const amount = isDealer ? payment.dealerPayment : payment.childPayment;
       const honba = rules.playerCount === 4
         ? state.honba * 100
-        : ceil100((getSanmaRule(rules.sanmaRule).honbaPoints * state.honba) / payers.length);
+        : getSanmaTsumoHonbaPerPayer(rules.sanmaRule, state.honba);
       payer.score -= amount + honba;
       receiver.score += amount + honba;
     }

@@ -51,10 +51,11 @@ function closestWinner(state: RoundEvent['before'], loserId: string, winnerIds: 
 }
 
 function winnerPoints(
-  state: RoundEvent['before'],
+  event: RoundEvent,
   match: Match,
   action: Extract<RoundAction, { type: 'WIN' }>,
 ): Map<string, number> {
+  const state = event.before;
   const result = new Map<string, number>();
   const honbaPoints = match.rules.playerCount === 3
     ? getSanmaRule(match.rules.sanmaRule).honbaPoints
@@ -78,6 +79,13 @@ function winnerPoints(
   }
   const winner = action.winners[0];
   if (!winner) return result;
+  if (match.rules.playerCount === 3 && match.rules.sanmaRule === 'Kanto') {
+    const delta = event.scoreDeltas[winner.playerId];
+    if (Number.isSafeInteger(delta)) {
+      result.set(winner.playerId, delta + (action.riichiPlayerIds?.includes(winner.playerId) ? 1_000 : 0));
+    }
+    return result;
+  }
   const dealer = winner.playerId === state.players[state.dealerIndex].id;
   const payment = calculateWinPayment(winner.value, 'TSUMO', dealer);
   const payers = state.players.filter((player) => player.id !== winner.playerId);
@@ -156,7 +164,13 @@ export function calculatePlayerStatistics(
             const player = halfGame.state.players.find((candidate) => candidate.id === playerId);
             if (player) ensure(player.id, player.name).riichis += 1;
           }
-          const gains = winnerPoints(event.before, match, action);
+          const gains = winnerPoints(event, match, action);
+          for (const winner of action.winners) {
+            if (!gains.has(winner.playerId)) {
+              const player = halfGame.state.players.find((candidate) => candidate.id === winner.playerId);
+              if (player) ensure(player.id, player.name).agariDataComplete = false;
+            }
+          }
           for (const [playerId, points] of gains) {
             const player = halfGame.state.players.find((candidate) => candidate.id === playerId);
             if (!player) continue;
