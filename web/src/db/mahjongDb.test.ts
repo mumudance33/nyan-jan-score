@@ -159,6 +159,47 @@ describe('端末内保存', () => {
     database.close();
   });
 
+  it.each([3, 4] as const)('%i人麻雀で最大10人を登録し、半荘ごとに交代して復元できる', async (count) => {
+    const database = new MahjongDatabase(name);
+    const members = Array.from({ length: 10 }, (_, index) => ({ id: `p${index}`, name: `Player ${index}` }));
+    const rules = getDefaultRules(count);
+    const now = '2026-01-01T00:00:00.000Z';
+    const match: Match = {
+      id: 'rotation', title: 'rotation', status: 'IN_PROGRESS', createdAt: now, updatedAt: now,
+      rules, players: members,
+      halfGames: [{
+        id: 'first', number: 1, startedAt: now, status: 'IN_PROGRESS',
+        state: {
+          playerCount: count, players: members.slice(0, count).map((player) => ({ ...player, score: rules.initialPoints })),
+          dealerIndex: 0, roundWind: 0, roundNumber: 1, honba: 0, kyotaku: 0, ended: false,
+        },
+      }],
+    };
+    const tooMany = structuredClone(match);
+    tooMany.players.push({ id: 'extra', name: 'Extra' });
+    await expect(database.createMatch(tooMany)).rejects.toThrow();
+    await database.createMatch(match);
+    expect((await database.getLastSetup())?.players).toEqual(members);
+    await database.settleHalfGame(match.id, 'first', 0, now);
+    const nextOrder = [...members.slice(1, count).map((player) => player.id), 'p9'];
+    await expect(database.startNextHalf(match.id, 'first', [...nextOrder.slice(0, -1), 'missing'], 'p1', now)).rejects.toThrow();
+    const nextId = await database.startNextHalf(match.id, 'first', nextOrder, 'p9', now);
+    expect((await database.getMatch(match.id))?.halfGames[1].state).toMatchObject({
+      players: nextOrder.map((id) => ({ id, score: rules.initialPoints })),
+      dealerIndex: count - 1,
+    });
+    await database.settleHalfGame(match.id, nextId, 0, now);
+    await database.finishMatch(match.id, now);
+    const backup = await database.exportBackup();
+    const share = await database.exportMatch(match.id);
+    await database.importMatch(share);
+    expect((await database.getMatch(match.id))?.halfGames[1].state.players.map((player) => player.id)).toEqual(nextOrder);
+    await database.importBackup(backup);
+    expect((await database.getMatch(match.id))?.players).toEqual(members);
+    expect((await database.getLastSetup())?.players).toEqual(members);
+    database.close();
+  });
+
   it('半荘を精算し、次半荘の席順と起家を保存して対局を完了する', async () => {
     const database = new MahjongDatabase(name);
     const players = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: `Player ${id}` }));

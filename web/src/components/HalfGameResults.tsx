@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { HalfGame, Match } from '../types/mahjong';
-import { initialWindLabel, swapSeat } from '../utils/seatOrder';
+import { chooseSeat, initialWindLabel } from '../utils/seatOrder';
 
 interface HalfGameResultsProps {
   match: Match;
@@ -28,6 +28,16 @@ export default function HalfGameResults({ match, halfGame, busy, onNext, onFinis
 
   function rotateOrder() {
     setOrder((current) => [...current.slice(1), current[0]]);
+  }
+
+  function resetOrder(next: string[]) {
+    setOrder(next);
+    if (!next.includes(dealerId)) setDealerId(next[0]);
+  }
+
+  function selectSeat(index: number, playerId: string) {
+    const next = chooseSeat(order, index, playerId);
+    resetOrder(next);
   }
 
   async function startNext() {
@@ -97,21 +107,21 @@ export default function HalfGameResults({ match, halfGame, busy, onNext, onFinis
             <div className="space-y-4">
               <h2 className="text-xl font-black">次の半荘の席順・起家</h2>
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => setOrder(halfGame.state.players.map((player) => player.id))}
+                <button type="button" onClick={() => resetOrder(halfGame.state.players.map((player) => player.id))}
                   className="min-h-11 rounded-xl border px-4 font-bold">同じ席順</button>
                 <button type="button" onClick={rotateOrder} className="min-h-11 rounded-xl border px-4 font-bold">全員を1席回す</button>
-                <button type="button" onClick={() => setOrder(match.players.map((player) => player.id))}
+                <button type="button" onClick={() => resetOrder(match.players.filter((player) => order.includes(player.id)).map((player) => player.id))}
                   className="min-h-11 rounded-xl border px-4 font-bold">登録順に戻す</button>
               </div>
-              <p className="text-sm text-slate-600">席ごとに名前をタップすると、その人と席が入れ替わります。席風は選んだ起家に合わせて表示します。</p>
+              <p className="text-sm text-slate-600">席ごとに名前をタップすると、参加中の人とは席を交換し、待機中の人とは交代します。席風は選んだ起家に合わせて表示します。</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 {order.map((playerId, index) => (
                   <fieldset key={index} className="rounded-xl border border-slate-200 p-3">
                     <legend className="font-bold">席{index + 1}（{initialWindLabel(index, order.indexOf(dealerId), order.length)}）</legend>
                     <div className="grid grid-cols-2 gap-2">
-                      {halfGame.state.players.map((player) => (
+                      {match.players.map((player) => (
                         <button key={player.id} type="button" disabled={busy} aria-pressed={playerId === player.id}
-                          onClick={() => setOrder((current) => swapSeat(current, index, player.id))}
+                          onClick={() => selectSeat(index, player.id)}
                           className={`min-h-11 rounded-xl border px-3 font-bold disabled:opacity-50 ${playerId === player.id ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white'}`}>
                           {player.name}
                         </button>
@@ -127,7 +137,7 @@ export default function HalfGameResults({ match, halfGame, busy, onNext, onFinis
                     <button key={id} type="button" disabled={busy} aria-pressed={dealerId === id}
                       onClick={() => setDealerId(id)}
                       className={`min-h-11 rounded-xl border px-3 font-bold disabled:opacity-50 ${dealerId === id ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white'}`}>
-                      {halfGame.state.players.find((player) => player.id === id)?.name}
+                      {match.players.find((player) => player.id === id)?.name}
                     </button>
                   ))}
                 </div>

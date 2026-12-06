@@ -1,6 +1,7 @@
 import type { GameRules, PlayerCount, SanmaRule } from '../types/mahjong';
 
 export const MAX_MATCH_TITLE_LENGTH = 20;
+export const MAX_MATCH_MEMBERS = 10;
 
 export const SANMA_RULES: { id: SanmaRule; label: string; honbaPoints: number }[] = [
   { id: 'Kansai', label: '関西・フリー雀荘標準（ツモ損あり）', honbaPoints: 200 },

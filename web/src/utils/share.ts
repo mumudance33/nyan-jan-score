@@ -5,7 +5,7 @@ export function matchSummary(match: Match): string {
     'にゃん雀スコア 対局結果',
     `対局: ${match.title}`,
     `日時: ${new Date(match.createdAt).toLocaleString('ja-JP')}`,
-    `参加者: ${match.players.map((player) => player.name).join('、')}`,
+    `登録メンバー: ${match.players.map((player) => player.name).join('、')}`,
   ];
   for (const half of match.halfGames) {
     lines.push(`第${half.number}半荘${half.settlement ? '' : '（進行中）'}`);

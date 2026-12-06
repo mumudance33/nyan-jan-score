@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { getDefaultRules, SANMA_RULES, validateRules } from '../constants/rules';
+import { getDefaultRules, MAX_MATCH_MEMBERS, SANMA_RULES, validateRules } from '../constants/rules';
 import type { GameRules, Player, PlayerCount, SanmaRule } from '../types/mahjong';
 import type { LastSetup, RosterPlayer } from '../db/mahjongDb';
 
@@ -7,6 +7,7 @@ export interface NewMatchSetup {
   title: string;
   rules: GameRules;
   players: Player[];
+  initialPlayerIds: string[];
 }
 
 interface GameSetupProps {
@@ -25,13 +26,13 @@ export default function GameSetup({ previousSetup, playerRoster, onCancel, onSta
   const [rules, setRules] = useState<GameRules>(previousSetup?.rules ?? getDefaultRules(4));
   const [seats, setSeats] = useState(() => {
     const saved = previousSetup?.players ?? [];
-    return Array.from({ length: 4 }, (_, index) => ({
+    return Array.from({ length: Math.max(previousSetup?.rules.playerCount ?? 4, saved.length) }, (_, index) => ({
       playerId: saved[index]?.id ?? playerRoster[index]?.id ?? '',
       name: saved[index]?.name ?? playerRoster[index]?.name ?? `プレイヤー${index + 1}`,
     }));
   });
   const [selected, setSelected] = useState<boolean[]>(() => (
-    Array.from({ length: 4 }, (_, index) => index < (previousSetup?.rules.playerCount ?? 4))
+    Array.from({ length: Math.max(previousSetup?.rules.playerCount ?? 4, previousSetup?.players.length ?? 0) }, (_, index) => index < (previousSetup?.rules.playerCount ?? 4))
   ));
   const [title, setTitle] = useState('');
   const [formError, setFormError] = useState('');
@@ -41,25 +42,30 @@ export default function GameSetup({ previousSetup, playerRoster, onCancel, onSta
   function chooseCount(count: PlayerCount) {
     setPlayerCount(count);
     setRules(getDefaultRules(count));
-    setSelected(Array.from({ length: 4 }, (_, index) => index < count));
+    const removeEmptyFourth = count === 3 && seats.length === 4 && !seats[3].playerId && seats[3].name === 'プレイヤー4';
+    const length = removeEmptyFourth ? 3 : Math.max(seats.length, count);
+    setSeats((current) => Array.from({ length }, (_, index) => current[index] ?? {
+      playerId: playerRoster[index]?.id ?? '', name: playerRoster[index]?.name ?? `プレイヤー${index + 1}`,
+    }));
+    setSelected(Array.from({ length }, (_, index) => index < count));
     setUsePrevious(false);
   }
 
   function chooseNewRules() {
     setUsePrevious(false);
     setRules(getDefaultRules(playerCount));
-    setSelected(Array.from({ length: 4 }, (_, index) => index < playerCount));
+    setSelected((current) => current.map((_, index) => index < playerCount));
   }
 
   function selectPrevious() {
     if (!previousSetup) return;
     setPlayerCount(previousSetup.rules.playerCount);
     setRules(previousSetup.rules);
-    setSeats(Array.from({ length: 4 }, (_, index) => ({
+    setSeats(Array.from({ length: previousSetup.players.length }, (_, index) => ({
       playerId: previousSetup.players[index]?.id ?? '',
       name: previousSetup.players[index]?.name ?? `プレイヤー${index + 1}`,
     })));
-    setSelected(Array.from({ length: 4 }, (_, index) => index < previousSetup.rules.playerCount));
+    setSelected(Array.from({ length: previousSetup.players.length }, (_, index) => index < previousSetup.rules.playerCount));
     setUsePrevious(true);
   }
 
@@ -75,7 +81,8 @@ export default function GameSetup({ previousSetup, playerRoster, onCancel, onSta
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError('');
-    const players = selectedIndexes.map((index) => {
+    const orderedIndexes = [...selectedIndexes, ...seats.map((_, index) => index).filter((index) => !selected[index])];
+    const players = orderedIndexes.map((index) => {
       const name = seats[index].name.trim();
       const existing = playerRoster.find((player) => player.name.trim() === name);
       return {
@@ -83,16 +90,20 @@ export default function GameSetup({ previousSetup, playerRoster, onCancel, onSta
         name,
       };
     });
-    if (players.length !== playerCount) {
+    if (selectedIndexes.length !== playerCount) {
       setFormError(`${playerCount}人を選択してください。`);
       return;
     }
     if (players.some((player) => !player.name)) {
-      setFormError('選択したプレイヤーの名前を入力してください。');
+      setFormError('登録するすべてのメンバーの名前を入力してください。');
       return;
     }
     if (new Set(players.map((player) => player.name)).size !== players.length) {
       setFormError('プレイヤー名が重複しています。名前を変更してください。');
+      return;
+    }
+    if (new Set(players.map((player) => player.id)).size !== players.length) {
+      setFormError('同じプレイヤーを複数登録することはできません。');
       return;
     }
     if (players.some((player) => playerRoster.some((known) => known.name.trim() === player.name && known.id !== player.id))) {
@@ -114,7 +125,7 @@ export default function GameSetup({ previousSetup, playerRoster, onCancel, onSta
       return;
     }
     try {
-      await onStart({ title: title.trim(), rules, players });
+      await onStart({ title: title.trim(), rules, players, initialPlayerIds: players.slice(0, playerCount).map((player) => player.id) });
     } catch (error) {
       setFormError(error instanceof Error ? error.message : '対局を開始できませんでした。');
     }
@@ -280,7 +291,8 @@ export default function GameSetup({ previousSetup, playerRoster, onCancel, onSta
             <input className={fieldClass} value={title} maxLength={20} onChange={(event) => setTitle(event.target.value)}
               placeholder="空欄の場合は日付を使用" />
           </label>
-          <p className="mt-5 font-bold">参加メンバー（名簿から選択、上から東家、南家、西家、北家）</p>
+          <p className="mt-5 font-bold">登録メンバー（最大10人）</p>
+          <p className="mt-1 text-sm text-slate-600">最初の半荘に参加する{playerCount}人にチェックを入れてください。選択した順に席が決まり、残りは待機します。</p>
           <div className="mt-2 space-y-3">
             {seats.map(({ playerId, name }, index) => (
               <div key={index} className="flex items-center gap-3">
@@ -288,7 +300,7 @@ export default function GameSetup({ previousSetup, playerRoster, onCancel, onSta
                   <input type="checkbox" checked={selected[index]} onChange={(event) => {
                     setSelected((current) => current.map((value, i) => i === index ? event.target.checked : value));
                   }} />
-                  <span className="w-12 font-bold">{WINDS_TEXT[selectedIndexes.indexOf(index)] ?? '選択'}</span>
+                  <span className="w-12 font-bold">{WINDS_TEXT[selectedIndexes.indexOf(index)] ?? '待機'}</span>
                 </label>
                 <div className="min-w-0 flex-1">
                   <select className={`${fieldClass} mt-0`} aria-label={`${index + 1}人目の名簿プレイヤー`}
@@ -314,10 +326,22 @@ export default function GameSetup({ previousSetup, playerRoster, onCancel, onSta
                       setSelected((current) => current.map((value, i) => i === index ? current[index - 1] : i === index - 1 ? current[index] : value));
                     }}>↑</button>
                 )}
+                {seats.length > playerCount && (
+                  <button type="button" className="min-h-11 rounded-lg border border-slate-300 px-3"
+                    aria-label={`${name}を登録から外す`} onClick={() => {
+                      setSeats((current) => current.filter((_, i) => i !== index));
+                      setSelected((current) => current.filter((_, i) => i !== index));
+                    }}>削除</button>
+                )}
               </div>
             ))}
           </div>
-          <p className="mt-3 text-sm text-slate-600">{selectedIndexes.length}人選択中。名前を変更すると名簿の正式名も更新され、過去の戦績表示にも反映されます。選択順が席順で、1人目が起家です。</p>
+          <button type="button" disabled={seats.length >= MAX_MATCH_MEMBERS} className="mt-3 min-h-11 rounded-xl border border-slate-300 px-4 font-bold disabled:opacity-50"
+            onClick={() => {
+              setSeats((current) => [...current, { playerId: '', name: `プレイヤー${current.length + 1}` }]);
+              setSelected((current) => [...current, false]);
+            }}>メンバーを追加</button>
+          <p className="mt-3 text-sm text-slate-600">登録{seats.length}人・最初の半荘に{selectedIndexes.length}人選択中。名前を変更すると名簿の正式名も更新され、過去の戦績表示にも反映されます。上から選択された順が席順で、1人目が起家です。</p>
         </section>
 
         {formError && <p role="alert" className="rounded-xl bg-red-50 p-4 font-bold text-red-800">{formError}</p>}

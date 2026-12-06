@@ -60,6 +60,8 @@ describe('点数計算', () => {
 
     expect(calculateWinPayment({ kind: 'HAN_FU', han: 2, fu: 25 }, 'RON', false).ron).toBe(1_600);
     expect(calculateWinPayment({ kind: 'HAN_FU', han: 3, fu: 25 }, 'RON', false).ron).toBe(3_200);
+    expect(calculateWinPayment({ kind: 'HAN_FU', han: 4, fu: 30 }, 'RON', false).ron).toBe(7_700);
+    expect(calculateWinPayment({ kind: 'LIMIT', limit: 'MANGAN' }, 'RON', false).ron).toBe(8_000);
     expect(calculateWinPayment({ kind: 'LIMIT', limit: 'YAKUMAN', yakumanMultiplier: 2 }, 'RON', false).ron).toBe(64_000);
     expect(() => calculateWinPayment({ kind: 'HAN_FU', han: 1, fu: 20 }, 'RON', false)).toThrow();
     expect(() => calculateWinPayment({ kind: 'HAN_FU', han: 1, fu: 25 }, 'RON', false)).toThrow();

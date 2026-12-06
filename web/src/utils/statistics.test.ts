@@ -6,6 +6,37 @@ import { calculateSettlement } from './settlement';
 import { calculatePlayerStatistics } from './statistics';
 
 describe('個人戦績', () => {
+  it('交代時は各半荘の参加者だけを集計する', () => {
+    const rules = getDefaultRules(4);
+    const members = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, name: id }));
+    const makeHalf = (ids: string[], number: number) => {
+      const state: RoundState = {
+        playerCount: 4, players: ids.map((id) => ({ id, name: id, score: 25_000 })),
+        dealerIndex: 0, roundWind: 0, roundNumber: 1, honba: 0, kyotaku: 0, ended: false,
+      };
+      const event = applyRoundAction(state, rules, {
+        type: 'WIN', method: 'RON', winners: [{ playerId: ids[1], value: { kind: 'HAN_FU', han: 4, fu: 30 } }], loserId: ids[2],
+      }, { id: `e${number}`, matchId: 'm', halfGameId: `h${number}` });
+      return {
+        event: event.event,
+        half: {
+          id: `h${number}`, number, startedAt: event.event.occurredAt, status: 'SETTLED' as const,
+          state: event.state, settlement: calculateSettlement(event.state, rules),
+        },
+      };
+    };
+    const first = makeHalf(['a', 'b', 'c', 'd'], 1);
+    const second = makeHalf(['e', 'b', 'c', 'd'], 2);
+    const match: Match = {
+      id: 'm', title: 'rotation', status: 'FINISHED', createdAt: '', updatedAt: '', rules,
+      players: members, halfGames: [first.half, second.half],
+    };
+    const stats = calculatePlayerStatistics([match], new Map([['h1', [first.event]], ['h2', [second.event]]]));
+    expect(stats.find((player) => player.playerId === 'a')).toMatchObject({ games: 1, rounds: 1 });
+    expect(stats.find((player) => player.playerId === 'e')).toMatchObject({ games: 1, rounds: 1 });
+    expect(stats.find((player) => player.playerId === 'b')).toMatchObject({ games: 2, rounds: 2, wins: 2, averageAgariPoints: 7_700 });
+  });
+
   it('関東三麻の過去のツモ結果を保存された点数変動から集計する', () => {
     const rules = getDefaultRules(3);
     const before: RoundState = {

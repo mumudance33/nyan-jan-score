@@ -145,7 +145,11 @@ export default function App() {
       const players = setup.players.map((player) => ({ ...player }));
       const state: RoundState = {
         playerCount: setup.rules.playerCount,
-        players: players.map((player) => ({ ...player, score: setup.rules.initialPoints })),
+        players: setup.initialPlayerIds.map((id) => {
+          const player = players.find((candidate) => candidate.id === id);
+          if (!player) throw new Error('最初の半荘のメンバーが見つかりません。');
+          return { ...player, score: setup.rules.initialPoints };
+        }),
         dealerIndex: 0,
         roundWind: 0,
         roundNumber: 1,

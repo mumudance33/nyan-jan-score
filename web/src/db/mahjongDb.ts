@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import { MAX_MATCH_TITLE_LENGTH, validateRules } from '../constants/rules';
+import { MAX_MATCH_MEMBERS, MAX_MATCH_TITLE_LENGTH, validateRules } from '../constants/rules';
 import type { GameRules, Match, Player, RoundEvent, RoundState, SettlementResult } from '../types/mahjong';
 import { calculateSettlement } from '../utils/settlement';
 
@@ -174,7 +174,7 @@ function validateBackup(value: unknown): MahjongBackup {
     if (match.status === 'IN_PROGRESS') activeMatchCount += 1;
     if (!isGameRules(match.rules)) throw new Error('バックアップのルール設定がありません。');
     validateRules(match.rules);
-    if (match.players.length !== match.rules.playerCount
+    if (match.players.length < match.rules.playerCount || match.players.length > MAX_MATCH_MEMBERS
       || match.players.some((player) => !isRecord(player) || typeof player.id !== 'string' || !player.id
         || typeof player.name !== 'string' || !player.name.trim())
       || new Set(match.players.map((player) => player.id)).size !== match.players.length
@@ -197,7 +197,7 @@ function validateBackup(value: unknown): MahjongBackup {
           || halfGame.settlement.results.length !== match.rules.playerCount
           || halfGame.settlement.results.some((result) => !isRecord(result)
             || typeof result.playerId !== 'string' || typeof result.name !== 'string'
-            || !match.players.some((player) => player.id === result.playerId)
+            || !halfGame.state.players.some((player) => player.id === result.playerId)
             || !Number.isSafeInteger(result.finalScore) || !Number.isFinite(result.rank)
             || result.rank < 1 || result.rank > match.rules.playerCount
             || !Number.isFinite(result.scoreDiffPoints) || !Number.isFinite(result.roundingAdjustment)
@@ -270,7 +270,7 @@ function validateBackup(value: unknown): MahjongBackup {
       throw new Error('バックアップの前回設定が正しくありません。');
     }
     validateRules(setup.rules);
-    if (setup.players.length !== setup.rules.playerCount
+    if (setup.players.length < setup.rules.playerCount || setup.players.length > MAX_MATCH_MEMBERS
       || setup.players.some((player) => !isRecord(player) || typeof player.id !== 'string' || !player.id
         || typeof player.name !== 'string' || !player.name.trim())
       || new Set(setup.players.map((player) => isRecord(player) ? player.id : undefined)).size !== setup.players.length
@@ -680,8 +680,8 @@ export class MahjongDatabase extends Dexie {
     if (!match.title.trim() || match.title.length > MAX_MATCH_TITLE_LENGTH) {
       throw new Error(`Match title must contain 1-${MAX_MATCH_TITLE_LENGTH} characters.`);
     }
-    if (match.players.length !== match.rules.playerCount
-      || match.players.some((player) => !player.name.trim() || player.name.length > MAX_MATCH_TITLE_LENGTH)
+    if (match.players.length < match.rules.playerCount || match.players.length > MAX_MATCH_MEMBERS
+      || match.players.some((player) => !player.id || !player.name.trim() || player.name.length > MAX_MATCH_TITLE_LENGTH)
       || new Set(match.players.map((player) => player.id)).size !== match.players.length
       || new Set(match.players.map((player) => player.name.trim())).size !== match.players.length) {
       throw new Error('Match players must have unique IDs and names for the selected player count.');
@@ -694,7 +694,7 @@ export class MahjongDatabase extends Dexie {
       }
       const state = match.halfGames[0].state;
       if (state.playerCount !== match.rules.playerCount
-        || state.players.length !== match.players.length
+        || state.players.length !== match.rules.playerCount
         || state.dealerIndex !== 0
         || state.roundWind !== 0
         || state.roundNumber !== 1
@@ -702,7 +702,7 @@ export class MahjongDatabase extends Dexie {
         || state.kyotaku !== 0
         || state.ended
         || state.players.some((player, index) => (
-          player.id !== match.players[index].id || player.score !== match.rules.initialPoints
+          player.id !== match.players[index].id || player.name !== match.players[index].name || player.score !== match.rules.initialPoints
         ))) {
         throw new Error('The initial half-game state does not match the match setup.');
       }
