@@ -83,6 +83,13 @@ describe('卓中央の局入力', () => {
       'トップ差 0',
       'トップ差 5,000　次位差 5,000',
     ]);
+    for (const seat of container.querySelectorAll('.center-seat')) {
+      const scoreRow = seat.querySelector('.center-score-row');
+      expect(scoreRow?.querySelector('.center-score')).not.toBeNull();
+      expect(scoreRow?.querySelector('.center-score-differences')).not.toBeNull();
+      expect(seat.querySelectorAll('.center-player-actions button')).toHaveLength(2);
+    }
+    expect(container.querySelector('.center-draw-button')?.textContent).toBe('流局');
     scored.halfGames[0].state = {
       ...scored.halfGames[0].state,
       players: scored.halfGames[0].state.players.map((player) => player.id === 'B' ? { ...player, score: 35_000 } : player),

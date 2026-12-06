@@ -170,11 +170,13 @@ export default function CenterTable({ state, rankedPlayers, winEvents, busy, loc
               <div className="center-seat-heading"><span>{getCurrentSeatLabel(state, player.id)}{dealer ? '・親' : ''}</span>
                 <button type="button" className="center-player-name" disabled={busy || locked} onClick={() => onWin(player.id, rotation)}>{player.name}</button>
               </div>
-              <div className="center-score">{player.score.toLocaleString('ja-JP')}</div>
-              <p className="center-score-differences">
-                トップ差 {topDifference.toLocaleString('ja-JP')}
-                {nextDifference !== undefined && <>　次位差 {nextDifference.toLocaleString('ja-JP')}</>}
-              </p>
+              <div className="center-score-row">
+                <div className="center-score">{player.score.toLocaleString('ja-JP')}</div>
+                <p className="center-score-differences">
+                  トップ差 {topDifference.toLocaleString('ja-JP')}
+                  {nextDifference !== undefined && <>　次位差 {nextDifference.toLocaleString('ja-JP')}</>}
+                </p>
+              </div>
               <div className="center-player-actions">
                 <button type="button" disabled={busy || locked} aria-pressed={declared} onClick={() => void declare(player.id, declared)}>{declared ? 'リーチ取消' : 'リーチ'}</button>
                 <button type="button" disabled={busy || locked} onClick={() => onWin(player.id, rotation)}>和了</button>
@@ -212,7 +214,7 @@ export default function CenterTable({ state, rankedPlayers, winEvents, busy, loc
           </time>
         </div>
         <div className="center-actions">
-          <button type="button" disabled={busy || locked} onClick={onDraw}>流局</button>
+          <button type="button" className="center-draw-button" disabled={busy || locked} onClick={onDraw}>流局</button>
           <button type="button" onClick={roll} aria-label="サイコロを振る">🎲 {dice ? `${dice[0]} ・ ${dice[1]}` : 'サイコロ'}</button>
           <button type="button" onClick={onSettings}>設定・その他</button>
         </div>
