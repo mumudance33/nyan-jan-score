@@ -89,6 +89,7 @@ describe('卓中央の局入力', () => {
       expect(scoreRow?.querySelector('.center-score-differences')).not.toBeNull();
       expect(seat.querySelectorAll('.center-player-actions button')).toHaveLength(2);
     }
+    expect([...container.querySelectorAll('.center-rank')].map((element) => element.textContent)).toEqual(['2位', '4位', '1位', '3位']);
     expect(container.querySelector('.center-draw-button')?.textContent).toBe('流局');
     scored.halfGames[0].state = {
       ...scored.halfGames[0].state,
@@ -97,6 +98,21 @@ describe('卓中央の局入力', () => {
     await renderTable([], { ...scored, halfGames: [...scored.halfGames] });
     expect(container.querySelector('.center-seat-right .center-score-differences')?.textContent).toBe('トップ差 0');
     expect(container.querySelector('.center-seat-top .center-score-differences')?.textContent).toBe('トップ差 5,000　次位差 5,000');
+    expect([...container.querySelectorAll('.center-rank')].map((element) => element.textContent)).toEqual(['3位', '1位', '2位', '4位']);
+  });
+
+  it('起家は局の進行や親の修正後も半荘開始時のプレーヤーに表示する', async () => {
+    const meta = { id: 'win', matchId: 'm', halfGameId: 'h', occurredAt: '2026-01-01T00:00:00Z' };
+    const initialState = { ...state, dealerIndex: 2 };
+    const result = applyRoundAction(initialState, match.rules, { type: 'DRAW', tenpaiPlayerIds: [] }, meta);
+    const progressed: Match = { ...match, halfGames: [{ ...match.halfGames[0], state: { ...result.state, dealerIndex: 1 } }] };
+    await renderTable([result.event], progressed);
+    expect(container.querySelectorAll('.center-initial-dealer')).toHaveLength(1);
+    expect(container.querySelector('.center-seat-top .center-initial-dealer')?.textContent).toBe('起家');
+    expect(container.querySelector('.center-seat-right .center-seat-heading')?.textContent).toContain('親');
+
+    await renderTable([], { ...match, halfGames: [{ ...match.halfGames[0], state: initialState }] });
+    expect(container.querySelector('.center-seat-top .center-initial-dealer')?.textContent).toBe('起家');
   });
 
   it('3人麻雀でも各席の点差を表示する', async () => {

@@ -9,6 +9,7 @@ import DiceDialog from './DiceDialog';
 interface Props {
   state: RoundState;
   rankedPlayers: RoundPlayer[];
+  initialDealerId: string;
   winEvents: RoundEvent[];
   busy: boolean;
   locked: boolean;
@@ -20,7 +21,7 @@ interface Props {
   onSettings: () => void;
 }
 
-export default function CenterTable({ state, rankedPlayers, winEvents, busy, locked, correctionLocked, onWin, onRiichi, onCorrection, onDraw, onSettings }: Props) {
+export default function CenterTable({ state, rankedPlayers, initialDealerId, winEvents, busy, locked, correctionLocked, onWin, onRiichi, onCorrection, onDraw, onSettings }: Props) {
   const [dice, setDice] = useState<[number, number] | null>(null);
   const [pendingDice, setPendingDice] = useState<[number, number] | null>(null);
   const [error, setError] = useState('');
@@ -166,9 +167,11 @@ export default function CenterTable({ state, rankedPlayers, winEvents, busy, loc
         const { position, rotation } = centerSeat(state.playerCount, index);
         return (
           <div className={`center-seat center-seat-${position}`} key={player.id}>
-            <div className={`center-seat-content ${dealer ? 'center-dealer' : ''} ${declared ? 'center-riichi-active' : ''}`} style={{ transform: `translate(-50%, -50%) rotate(${rotation}deg)` }}>
+            <div className={`center-seat-content ${dealer ? 'center-dealer' : ''} ${declared ? 'center-riichi-active' : ''} ${player.id === initialDealerId ? 'center-has-initial-dealer' : ''}`} style={{ transform: `translate(-50%, -50%) rotate(${rotation}deg)` }}>
+              {player.id === initialDealerId && <span className="center-initial-dealer">起家</span>}
               <div className="center-seat-heading"><span>{getCurrentSeatLabel(state, player.id)}{dealer ? '・親' : ''}</span>
                 <button type="button" className="center-player-name" disabled={busy || locked} onClick={() => onWin(player.id, rotation)}>{player.name}</button>
+                <span className="center-rank">{rank + 1}位</span>
               </div>
               <div className="center-score-row">
                 <div className="center-score">{player.score.toLocaleString('ja-JP')}</div>

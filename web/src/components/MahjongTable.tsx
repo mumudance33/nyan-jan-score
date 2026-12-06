@@ -169,6 +169,11 @@ export default function MahjongTable({
     () => filterHistory(events, halfGameId, 'WIN').filter((event) => !undoneHistoryIds.has(event.id)),
     [events, halfGameId, undoneHistoryIds],
   );
+  const firstHalfEvent = useMemo(
+    () => events.filter((event) => event.halfGameId === halfGameId)
+      .reduce<RoundEvent | undefined>((first, event) => !first || event.occurredAt < first.occurredAt ? event : first, undefined),
+    [events, halfGameId],
+  );
 
   if (!halfGame || !state) {
     return (
@@ -181,6 +186,8 @@ export default function MahjongTable({
 
   const roundIsLocked = halfGame.status !== 'IN_PROGRESS' || match.status !== 'IN_PROGRESS' || state.ended;
   const correctionIsLocked = halfGame.status !== 'IN_PROGRESS' || match.status !== 'IN_PROGRESS';
+  const initialState = firstHalfEvent?.before ?? state;
+  const initialDealerId = initialState.players[initialState.dealerIndex].id;
   const centerFlow = centerMode && !centerSettings;
   const isThreePlayer = state.playerCount === 3;
   const availableAbortiveReasons = isThreePlayer
@@ -373,7 +380,7 @@ export default function MahjongTable({
 
   return (
     <main className={centerMode && !centerSettings ? 'center-main' : 'mx-auto min-h-screen max-w-7xl px-3 py-4 sm:px-6 sm:py-7'}>
-      {centerMode && !centerSettings && <CenterTable state={state} rankedPlayers={rankedPlayers} winEvents={centerWinHistory} busy={busy} locked={roundIsLocked} correctionLocked={correctionIsLocked}
+      {centerMode && !centerSettings && <CenterTable state={state} rankedPlayers={rankedPlayers} initialDealerId={initialDealerId} winEvents={centerWinHistory} busy={busy} locked={roundIsLocked} correctionLocked={correctionIsLocked}
         onWin={openCenterWin} onRiichi={onRiichi} onCorrection={onCorrection} onDraw={() => openDialog('DRAW')} onSettings={() => setCenterSettings(true)} />}
       <div hidden={centerMode && !centerSettings}>
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
