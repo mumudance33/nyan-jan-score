@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Match, RoundAction, RoundEvent, RoundState, WinHandValue } from '../types/mahjong';
-import { getCurrentSeat, calculateWinPayment } from '../utils/mahjongEngine';
+import { getCurrentSeat, calculateRuleWinPayment } from '../utils/mahjongEngine';
+import { FU_VALUES, LIMITS, handOptions } from '../utils/winOptions';
 
 interface MahjongTableProps {
   match: Match;
@@ -19,24 +20,6 @@ type DialogMode = 'WIN' | 'DRAW' | 'ABORTIVE_DRAW' | 'CHONBO' | null;
 type ActionStep = 'DETAILS' | 'RIICHI';
 
 const WINDS = ['東', '南', '西', '北'];
-const FU_VALUES = [20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110];
-const LIMITS: { value: WinHandValue; label: string }[] = [
-  { value: { kind: 'LIMIT', limit: 'MANGAN' }, label: '満貫' },
-  { value: { kind: 'LIMIT', limit: 'HANEMAN' }, label: '跳満' },
-  { value: { kind: 'LIMIT', limit: 'BAIMAN' }, label: '倍満' },
-  { value: { kind: 'LIMIT', limit: 'SANBAIMAN' }, label: '三倍満' },
-  { value: { kind: 'LIMIT', limit: 'YAKUMAN' }, label: '役満' },
-  { value: { kind: 'LIMIT', limit: 'YAKUMAN', yakumanMultiplier: 2 }, label: 'ダブル役満' },
-  { value: { kind: 'LIMIT', limit: 'YAKUMAN', yakumanMultiplier: 3 }, label: 'トリプル役満' },
-];
-
-function handOptions(method: 'RON' | 'TSUMO'): { value: WinHandValue; label: string }[] {
-  const normal = [1, 2, 3, 4].flatMap((han) => FU_VALUES
-    .filter((fu) => !(fu === 25 && han < 2) && !(method === 'RON' && fu === 20))
-    .map((fu) => ({ value: { kind: 'HAN_FU', han, fu } as WinHandValue, label: `${fu}符${han}翻` })));
-  return [...normal, ...LIMITS];
-}
-
 function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-5" role="presentation">
@@ -400,6 +383,7 @@ export default function MahjongTable({
                         checked={winnerIds.includes(player.id)}
                         onChange={(event) => {
                           const checked = event.target.checked;
+                          if (checked && player.id === loserId) setLoserId('');
                           setWinnerIds((current) => method === 'TSUMO'
                             ? checked ? [player.id] : []
                             : setSelectedId(current, player.id, checked));
@@ -410,41 +394,84 @@ export default function MahjongTable({
                 </div>
               </fieldset>
               {method === 'RON' && (
-                <label className="block font-bold">放銃者
-                  <select className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3"
-                    value={loserId} onChange={(event) => setLoserId(event.target.value)}>
-                    <option value="">選択してください</option>
+                <fieldset>
+                  <legend className="font-bold">放銃者</legend>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
                     {state.players.filter((player) => !winnerIds.includes(player.id)).map((player) => (
-                      <option key={player.id} value={player.id}>{player.name}</option>
+                      <button key={player.id} type="button" aria-pressed={loserId === player.id}
+                        onClick={() => setLoserId(player.id)}
+                        className={`min-h-12 rounded-xl border px-3 font-bold ${loserId === player.id ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white'}`}>
+                        {player.name}{player.id === state.players[state.dealerIndex].id ? '（親）' : ''}
+                      </button>
                     ))}
-                  </select>
-                </label>
+                  </div>
+                </fieldset>
               )}
               {!handleTripleRon() && winnerIds.map((id) => {
                 const player = state.players.find((candidate) => candidate.id === id)!;
-                const options = handOptions(method);
                 const chosen = selectedValue(id);
-                const payment = chosen && calculateWinPayment(chosen, method, id === state.players[state.dealerIndex].id);
+                const isDealer = id === state.players[state.dealerIndex].id;
+                const payment = chosen && calculateRuleWinPayment(chosen, method, isDealer, match.rules);
+                const options = handOptions(method);
+                const describePayment = (value: WinHandValue) => {
+                  const amount = calculateRuleWinPayment(value, method, isDealer, match.rules);
+                  if (method === 'RON') return formattedScore(amount.ron);
+                  if (isDealer) return formattedScore(amount.childPayment);
+                  return `${formattedScore(amount.childPayment)} / ${formattedScore(amount.dealerPayment)}`;
+                };
                 return (
-                  <label key={id} className="block font-bold">{player.name}の点数
-                    <select className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3"
-                      value={winnerValues[id] ?? ''} onChange={(event) => setWinnerValues((current) => ({ ...current, [id]: event.target.value }))}>
-                      <option value="">翻・符または満貫以上を選択</option>
-                      {options.map((option) => <option key={option.label} value={option.label}>{option.label}</option>)}
-                    </select>
+                  <fieldset key={id}>
+                    <legend className="font-bold">{player.name}の点数</legend>
+                    <p className="mt-1 text-sm text-slate-600">
+                      {method === 'RON' ? 'ロンの基本点' : isDealer ? 'ツモ：子1人あたりの基本支払点' : 'ツモ：子 / 親の基本支払点'}
+                      （本場・供託を除く）
+                    </p>
+                    <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={`${player.name}の翻と符の点数表`}>
+                      <table className="w-full border-separate border-spacing-1 text-center text-sm">
+                        <thead><tr><th scope="col">翻＼符</th>{FU_VALUES.map((fu) => <th scope="col" key={fu} className="min-w-20">{fu}符</th>)}</tr></thead>
+                        <tbody>{[1, 2, 3, 4].map((han) => (
+                          <tr key={han}>
+                            <th scope="row" className="whitespace-nowrap">{han}翻</th>
+                            {FU_VALUES.map((fu) => {
+                              const label = `${fu}符${han}翻`;
+                              const option = options.find((candidate) => candidate.label === label);
+                              return <td key={fu}>{option ? (
+                                <button type="button" aria-pressed={winnerValues[id] === label}
+                                  aria-label={`${player.name} ${han}翻${fu}符 ${describePayment(option.value)}点`}
+                                  onClick={() => setWinnerValues((current) => ({ ...current, [id]: label }))}
+                                  className={`min-h-12 w-full rounded-lg border px-1 font-bold ${winnerValues[id] === label ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white'}`}>
+                                  {describePayment(option.value)}
+                                </button>
+                              ) : <span aria-label="選択不可" className="text-slate-400">─</span>}</td>;
+                            })}
+                          </tr>
+                        ))}</tbody>
+                      </table>
+                    </div>
+                    <p className="mt-2 text-sm text-slate-600">表は横にスクロールできます。</p>
+                    <p className="mt-3 font-bold">満貫以上</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {LIMITS.map((option) => (
+                        <button key={option.label} type="button" aria-pressed={winnerValues[id] === option.label}
+                          onClick={() => setWinnerValues((current) => ({ ...current, [id]: option.label }))}
+                          className={`min-h-12 rounded-xl border px-3 font-bold ${winnerValues[id] === option.label ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white'}`}>
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
                     {payment && (
-                      <span className="mt-1 block text-sm font-normal text-slate-600">
-                        {method === 'RON' ? `ロン ${formattedScore(payment.ron)}点` : `子支払 ${formattedScore(payment.childPayment)}点 / 親支払 ${formattedScore(payment.dealerPayment)}点`}
+                      <span className="mt-2 block text-sm text-slate-600">
+                        選択中：{winnerValues[id]}　{method === 'RON' ? `ロン ${formattedScore(payment.ron)}点` : isDealer ? `子それぞれ ${formattedScore(payment.childPayment)}点` : `子 ${formattedScore(payment.childPayment)}点 / 親 ${formattedScore(payment.dealerPayment)}点`}
                       </span>
                     )}
-                  </label>
+                  </fieldset>
                 );
               })}
               {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-bold text-red-800">{dialogError}</p>}
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={closeDialog} className={secondaryButtonClass}>キャンセル</button>
                 <button type="button" disabled={winnerIds.length === 0 || winnerIds.length > (method === 'RON' && state.playerCount === 4 ? 3 : 2)
-                  || (!handleTripleRon() && winnerIds.some((id) => !winnerValues[id])) || (method === 'RON' && !loserId) || busy}
+                  || (!handleTripleRon() && winnerIds.some((id) => !selectedValue(id))) || (method === 'RON' && (!loserId || winnerIds.includes(loserId))) || busy}
                   onClick={() => {
                     setDialogError('');
                     if (handleTripleRon()) {

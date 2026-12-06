@@ -5,6 +5,7 @@ import {
   applyManualCorrection,
   applyRoundAction,
   calculateWinPayment,
+  calculateRuleWinPayment,
   getCurrentSeat,
   undoRoundProgress,
 } from './mahjongEngine';
@@ -49,12 +50,23 @@ describe('点数計算', () => {
       childPayment: 300,
       dealerPayment: 500,
     });
+
     expect(calculateWinPayment({ kind: 'HAN_FU', han: 2, fu: 25 }, 'RON', false).ron).toBe(1_600);
     expect(calculateWinPayment({ kind: 'HAN_FU', han: 3, fu: 25 }, 'RON', false).ron).toBe(3_200);
     expect(calculateWinPayment({ kind: 'LIMIT', limit: 'YAKUMAN', yakumanMultiplier: 2 }, 'RON', false).ron).toBe(64_000);
     expect(() => calculateWinPayment({ kind: 'HAN_FU', han: 1, fu: 20 }, 'RON', false)).toThrow();
     expect(() => calculateWinPayment({ kind: 'HAN_FU', han: 1, fu: 25 }, 'RON', false)).toThrow();
     expect(() => calculateWinPayment({ kind: 'HAN_FU', han: 2, fu: 20 }, 'RON', false)).toThrow();
+  });
+
+  it('三麻ツモ損なしの基本支払額は局進行と同じ補正を使う', () => {
+    const rules = { ...getDefaultRules(3), sanmaRule: 'NoTsumoLoss' as const };
+    expect(calculateRuleWinPayment(simpleHand, 'TSUMO', false, rules)).toMatchObject({
+      childPayment: 500,
+      dealerPayment: 700,
+    });
+    expect(calculateRuleWinPayment(simpleHand, 'TSUMO', true, rules).childPayment).toBe(500);
+    expect(calculateRuleWinPayment(simpleHand, 'RON', false, rules).ron).toBe(1_000);
   });
 });
 

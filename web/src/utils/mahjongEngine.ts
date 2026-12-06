@@ -100,6 +100,21 @@ export function calculateWinPayment(value: WinHandValue, method: 'RON' | 'TSUMO'
   };
 }
 
+export function calculateRuleWinPayment(
+  value: WinHandValue, method: 'RON' | 'TSUMO', dealer: boolean, rules: GameRules,
+): WinPayment {
+  const payment = calculateWinPayment(value, method, dealer);
+  if (method === 'TSUMO' && !dealer && rules.playerCount === 3 && rules.sanmaRule === 'NoTsumoLoss') {
+    const redistribution = ceil100(payment.childPayment / 2);
+    return {
+      ...payment,
+      childPayment: payment.childPayment + redistribution,
+      dealerPayment: payment.dealerPayment + redistribution,
+    };
+  }
+  return payment;
+}
+
 function currentTop(state: RoundState): RoundPlayer {
   return [...state.players].sort((a, b) => b.score - a.score)[0];
 }
@@ -256,16 +271,12 @@ function applyWin(state: RoundState, rules: GameRules, action: Extract<RoundActi
     const winner = action.winners[0];
     const receiver = state.players.find((candidate) => candidate.id === winner.playerId)!;
     const dealer = winner.playerId === state.players[state.dealerIndex].id;
-    const payment = calculateWinPayment(winner.value, 'TSUMO', dealer);
+    const payment = calculateRuleWinPayment(winner.value, 'TSUMO', dealer, rules);
     const payers = state.players.filter((player) => player.id !== winner.playerId);
-    const sanmaNoLoss = rules.playerCount === 3 && rules.sanmaRule === 'NoTsumoLoss';
-    const missingChildShare = sanmaNoLoss && !dealer ? payment.childPayment : 0;
-    const redistribution = missingChildShare > 0 ? ceil100(missingChildShare / 2) : 0;
 
     for (const payer of payers) {
       const isDealer = payer.id === state.players[state.dealerIndex].id;
-      let amount = isDealer ? payment.dealerPayment : payment.childPayment;
-      if (sanmaNoLoss && !dealer) amount += redistribution;
+      const amount = isDealer ? payment.dealerPayment : payment.childPayment;
       const honba = rules.playerCount === 4
         ? state.honba * 100
         : ceil100((getSanmaRule(rules.sanmaRule).honbaPoints * state.honba) / payers.length);
