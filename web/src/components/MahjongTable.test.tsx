@@ -90,6 +90,8 @@ describe('卓中央の局入力', () => {
       expect(seat.querySelectorAll('.center-player-actions button')).toHaveLength(2);
     }
     expect([...container.querySelectorAll('.center-rank')].map((element) => element.textContent)).toEqual(['2位', '4位', '1位', '3位']);
+    expect(container.querySelectorAll('.center-top-badge')).toHaveLength(1);
+    expect(container.querySelector('.center-seat-top .center-top-badge')?.textContent).toBe('TOP');
     expect(container.querySelector('.center-draw-button')?.textContent).toBe('流局');
     scored.halfGames[0].state = {
       ...scored.halfGames[0].state,
@@ -99,6 +101,8 @@ describe('卓中央の局入力', () => {
     expect(container.querySelector('.center-seat-right .center-score-differences')?.textContent).toBe('トップ差 0');
     expect(container.querySelector('.center-seat-top .center-score-differences')?.textContent).toBe('トップ差 5,000　次位差 5,000');
     expect([...container.querySelectorAll('.center-rank')].map((element) => element.textContent)).toEqual(['3位', '1位', '2位', '4位']);
+    expect(container.querySelectorAll('.center-top-badge')).toHaveLength(1);
+    expect(container.querySelector('.center-seat-right .center-top-badge')?.textContent).toBe('TOP');
   });
 
   it('起家は局の進行や親の修正後も半荘開始時のプレーヤーに表示する', async () => {
@@ -129,6 +133,8 @@ describe('卓中央の局入力', () => {
       'トップ差 10,000　次位差 5,000',
       'トップ差 0',
     ]);
+    expect(container.querySelectorAll('.center-top-badge')).toHaveLength(1);
+    expect(container.querySelector('.center-seat-left .center-top-badge')?.textContent).toBe('TOP');
   });
 
   it('左端の履歴に現在の半荘の有効なアガリと点数変動だけを新しい順に表示する', async () => {
