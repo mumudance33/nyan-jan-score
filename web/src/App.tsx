@@ -4,7 +4,7 @@ import HalfGameResults from './components/HalfGameResults';
 import MahjongTable from './components/MahjongTable';
 import RecordsPage from './components/RecordsPage';
 import { db, type LastSetup, type RosterPlayer } from './db/mahjongDb';
-import type { Match, RoundAction, RoundEvent, RoundState, SettlementResult } from './types/mahjong';
+import type { ManualCorrection, Match, RoundAction, RoundEvent, RoundState, SettlementResult } from './types/mahjong';
 import {
   applyManualCorrection,
   applyRoundAction,
@@ -274,7 +274,7 @@ export default function App() {
     setCurrentEvents(await db.getMatchEvents(saved.id, currentHalfGameId));
   }
 
-  async function commitCorrection(correction: { scores?: Record<string, number>; honba?: number; kyotaku?: number }) {
+  async function commitCorrection(correction: ManualCorrection) {
     if (!currentMatch) throw new Error('対局が読み込まれていません。');
     const saved = await db.getMatch(currentMatch.id);
     if (!saved || saved.status !== 'IN_PROGRESS') throw new Error('進行中の対局が見つかりません。');

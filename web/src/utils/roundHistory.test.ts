@@ -54,4 +54,12 @@ describe('半荘の記録', () => {
     expect(historyDetails(correction).details).toContain('点数変動：A +100点');
     expect(historyDetails({ ...ron, action: undefined }).details).toContain('アガリの詳細は記録されていません。');
   });
+
+  it('親と局の補正を履歴に表示する', () => {
+    const event = applyManualCorrection(state, { dealerIndex: 1, roundWind: 1, roundNumber: 3 }, {
+      ...metadata, id: 'position',
+    }).event;
+    expect(historyDetails(event).details).toContain('親：A → B');
+    expect(historyDetails(event).details).toContain('局：東2局 → 南3局');
+  });
 });

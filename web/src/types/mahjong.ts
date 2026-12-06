@@ -57,6 +57,15 @@ export interface RoundState {
   endReason?: 'TOBI' | 'AGARI_YAME' | 'TENPAI_YAME' | 'WEST_TARGET' | 'WEST_END' | 'SOUTH_END';
 }
 
+export interface ManualCorrection {
+  scores?: Record<string, number>;
+  honba?: number;
+  kyotaku?: number;
+  dealerIndex?: number;
+  roundWind?: RoundState['roundWind'];
+  roundNumber?: number;
+}
+
 export interface Match {
   id: string;
   title: string;

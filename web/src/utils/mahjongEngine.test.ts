@@ -78,6 +78,31 @@ describe('点数計算', () => {
 });
 
 describe('局進行', () => {
+  it('親と局を独立して修正し、履歴と次の局進行に反映する', () => {
+    const input = state({ honba: 2, kyotaku: 1 });
+    const corrected = applyManualCorrection(input, { dealerIndex: 2, roundWind: 1, roundNumber: 3 }, {
+      id: 'position', matchId: 'match-1', halfGameId: 'half-1',
+    });
+    expect(corrected.state).toMatchObject({ dealerIndex: 2, roundWind: 1, roundNumber: 3, honba: 2, kyotaku: 1 });
+    expect(corrected.event).toMatchObject({ type: 'MANUAL_CORRECTION', before: input, after: corrected.state });
+    const next = run(corrected.state, { type: 'DRAW', tenpaiPlayerIds: [] });
+    expect(next.state).toMatchObject({ dealerIndex: 3, roundWind: 1, roundNumber: 4 });
+    expect(() => applyManualCorrection(input, { dealerIndex: 4 }, { id: 'x', matchId: 'm', halfGameId: 'h' })).toThrow();
+    expect(() => applyManualCorrection(input, { roundNumber: 5 }, { id: 'x', matchId: 'm', halfGameId: 'h' })).toThrow();
+    expect(() => applyManualCorrection(state({ ended: true }), { dealerIndex: 1 }, { id: 'x', matchId: 'm', halfGameId: 'h' })).toThrow();
+  });
+
+  it('局を戻すとき、後から修正された親・局を維持する', () => {
+    const applied = run(state(), { type: 'DRAW', tenpaiPlayerIds: [] });
+    const corrected = applyManualCorrection(applied.state, { dealerIndex: 3, roundWind: 1, roundNumber: 3 }, {
+      id: 'correction', matchId: 'm', halfGameId: 'h',
+    });
+    const undone = undoRoundProgress(corrected.state, applied.event, [corrected.event], {
+      id: 'undo', matchId: 'm', halfGameId: 'h',
+    });
+    expect(undone.state).toMatchObject({ dealerIndex: 3, roundWind: 1, roundNumber: 3 });
+  });
+
   it('ロンの点棒、本場、供託を反映し、子のアガリ後に親を進める', () => {
     const input = state({ honba: 2, kyotaku: 1 });
     const { state: result } = run(input, {

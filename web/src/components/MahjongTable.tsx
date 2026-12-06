@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Match, RoundAction, RoundEvent, RoundState, WinHandValue } from '../types/mahjong';
+import type { ManualCorrection, Match, RoundAction, RoundEvent, RoundState, WinHandValue } from '../types/mahjong';
 import { getCurrentSeatLabel, calculateRuleWinPayment } from '../utils/mahjongEngine';
 import { COMMON_FU_VALUES, OTHER_FU_VALUES, LIMITS, handOptions } from '../utils/winOptions';
 import { filterHistory, historyDetails, type HistoryFilter } from '../utils/roundHistory';
@@ -10,7 +10,7 @@ interface MahjongTableProps {
   events: RoundEvent[];
   onBack: () => void;
   onAction: (action: RoundAction) => Promise<void>;
-  onCorrection: (correction: { scores?: Record<string, number>; honba?: number; kyotaku?: number }) => Promise<void>;
+  onCorrection: (correction: ManualCorrection) => Promise<void>;
   onUndo: () => Promise<void>;
   onResume: () => Promise<void>;
   onSettle: (remainingKyotaku: number) => Promise<void>;
@@ -76,6 +76,11 @@ export default function MahjongTable({
   const [settlementKyotaku, setSettlementKyotaku] = useState(state?.kyotaku ?? 0);
   const [wakeLockWarning, setWakeLockWarning] = useState('');
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('ALL');
+  const [showPositionCorrection, setShowPositionCorrection] = useState(false);
+  const [draftDealer, setDraftDealer] = useState(0);
+  const [draftWind, setDraftWind] = useState<RoundState['roundWind']>(0);
+  const [draftRound, setDraftRound] = useState(1);
+  const [positionError, setPositionError] = useState('');
 
   useEffect(() => {
     setHistoryFilter('ALL');
@@ -249,6 +254,25 @@ export default function MahjongTable({
     }
   }
 
+  async function savePositionCorrection() {
+    if (!state) return;
+    const correction: ManualCorrection = {};
+    if (draftDealer !== state.dealerIndex) correction.dealerIndex = draftDealer;
+    if (draftWind !== state.roundWind) correction.roundWind = draftWind;
+    if (draftRound !== state.roundNumber) correction.roundNumber = draftRound;
+    if (Object.keys(correction).length === 0) {
+      setShowPositionCorrection(false);
+      return;
+    }
+    setPositionError('');
+    try {
+      await onCorrection(correction);
+      setShowPositionCorrection(false);
+    } catch (error) {
+      setPositionError(error instanceof Error ? error.message : '親・局の修正を保存できませんでした。');
+    }
+  }
+
   const submitButtonClass = 'min-h-12 rounded-xl bg-emerald-700 px-5 font-bold text-white disabled:opacity-50';
   const secondaryButtonClass = 'min-h-12 rounded-xl border border-slate-300 bg-white px-5 font-bold disabled:opacity-50';
 
@@ -325,8 +349,15 @@ export default function MahjongTable({
 
       <section className="mt-4 grid gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:grid-cols-2">
         <div>
-          <h2 className="font-bold text-slate-900">本場・供託の補正</h2>
+          <h2 className="font-bold text-slate-900">親・局・本場・供託の補正</h2>
           <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" disabled={roundIsLocked || busy} onClick={() => {
+              setDraftDealer(state.dealerIndex);
+              setDraftWind(state.roundWind);
+              setDraftRound(state.roundNumber);
+              setPositionError('');
+              setShowPositionCorrection(true);
+            }} className={`${secondaryButtonClass} min-h-10 px-3 text-sm`}>親・局を修正</button>
             {([
               { label: '本場 −', correction: { honba: -1 }, disabled: state.honba === 0 },
               { label: '本場 ＋', correction: { honba: 1 }, disabled: false },
@@ -342,9 +373,9 @@ export default function MahjongTable({
           </div>
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('WIN', 'RON')} className={submitButtonClass}>ロン</button>
-          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('WIN', 'TSUMO')} className={submitButtonClass}>ツモ</button>
-          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('DRAW')} className={secondaryButtonClass}>流局</button>
+          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('WIN', 'RON')} className={`${submitButtonClass} min-h-16 min-w-24 text-xl`}>ロン</button>
+          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('WIN', 'TSUMO')} className={`${submitButtonClass} min-h-16 min-w-24 text-xl`}>ツモ</button>
+          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('DRAW')} className={`${secondaryButtonClass} min-h-16 min-w-24 text-xl`}>流局</button>
           <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('ABORTIVE_DRAW')} className={secondaryButtonClass}>途中流局</button>
           <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('CHONBO')} className={secondaryButtonClass}>チョンボ</button>
           <button type="button" disabled={correctionIsLocked || busy} onClick={() => {
@@ -357,6 +388,51 @@ export default function MahjongTable({
           </button>
         </div>
       </section>
+
+      {showPositionCorrection && (
+        <Modal title="親・局を修正" onClose={() => { if (!busy) setShowPositionCorrection(false); }}>
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">親と局をそれぞれ選択します。持ち点・本場・供託は変更しません。</p>
+            <fieldset>
+              <legend className="font-bold">親</legend>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {state.players.map((player, index) => (
+                  <button type="button" key={player.id} disabled={busy} aria-pressed={draftDealer === index}
+                    onClick={() => setDraftDealer(index)}
+                    className={`min-h-12 rounded-xl border px-3 font-bold ${draftDealer === index ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300'}`}>
+                    {player.name}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="font-bold">場風</legend>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                {([0, 1, 2] as const).map((wind) => (
+                  <button type="button" key={wind} disabled={busy} aria-pressed={draftWind === wind}
+                    onClick={() => setDraftWind(wind)}
+                    className={`min-h-12 rounded-xl border px-3 font-bold ${draftWind === wind ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300'}`}>{WINDS[wind]}場</button>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="font-bold">局番号</legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {Array.from({ length: state.playerCount }, (_, index) => index + 1).map((number) => (
+                  <button type="button" key={number} disabled={busy} aria-pressed={draftRound === number}
+                    onClick={() => setDraftRound(number)}
+                    className={`min-h-12 min-w-16 rounded-xl border px-3 font-bold ${draftRound === number ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300'}`}>{number}局</button>
+                ))}
+              </div>
+            </fieldset>
+            {positionError && <p role="alert" className="rounded-xl bg-red-50 p-3 font-bold text-red-800">{positionError}</p>}
+            <div className="flex justify-end gap-2">
+              <button type="button" disabled={busy} onClick={() => setShowPositionCorrection(false)} className={secondaryButtonClass}>キャンセル</button>
+              <button type="button" disabled={busy} onClick={() => void savePositionCorrection()} className={submitButtonClass}>修正を保存</button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       <section className="mt-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
         <h2 className="font-bold">直近の記録（第{halfGame.number}半荘）</h2>

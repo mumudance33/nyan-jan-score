@@ -1,5 +1,6 @@
 import type {
   GameRules,
+  ManualCorrection,
   RoundAction,
   RoundEvent,
   RoundPlayer,
@@ -429,11 +430,30 @@ export function applyRoundAction(
 
 export function applyManualCorrection(
   input: RoundState,
-  deltas: { scores?: Record<string, number>; honba?: number; kyotaku?: number },
+  deltas: ManualCorrection,
   metadata: { id: string; matchId: string; halfGameId: string; occurredAt?: string },
 ): RoundTransition {
   const before = structuredClone(input);
   const state = structuredClone(input);
+  if (deltas.dealerIndex !== undefined || deltas.roundWind !== undefined || deltas.roundNumber !== undefined) {
+    if (state.ended) throw new Error('終了した半荘の親・局は修正できません。先に精算をキャンセルしてください。');
+    if (deltas.dealerIndex !== undefined) {
+      if (!Number.isSafeInteger(deltas.dealerIndex) || deltas.dealerIndex < 0 || deltas.dealerIndex >= state.players.length) {
+        throw new Error('親の指定が正しくありません。');
+      }
+      state.dealerIndex = deltas.dealerIndex;
+    }
+    if (deltas.roundWind !== undefined) {
+      if (![0, 1, 2].includes(deltas.roundWind)) throw new Error('場風の指定が正しくありません。');
+      state.roundWind = deltas.roundWind;
+    }
+    if (deltas.roundNumber !== undefined) {
+      if (!Number.isSafeInteger(deltas.roundNumber) || deltas.roundNumber < 1 || deltas.roundNumber > state.playerCount) {
+        throw new Error('局番号の指定が正しくありません。');
+      }
+      state.roundNumber = deltas.roundNumber;
+    }
+  }
   for (const [playerId, delta] of Object.entries(deltas.scores ?? {})) {
     const player = state.players.find((candidate) => candidate.id === playerId);
     if (!player) throw new Error('Unknown player in score correction.');
@@ -522,6 +542,12 @@ export function undoRoundProgress(
   }
   state.honba += current.honba - target.after.honba;
   state.kyotaku += current.kyotaku - target.after.kyotaku;
+  for (const later of laterEvents) {
+    if (later.type !== 'MANUAL_CORRECTION') continue;
+    if (later.before.dealerIndex !== later.after.dealerIndex) state.dealerIndex = later.after.dealerIndex;
+    if (later.before.roundWind !== later.after.roundWind) state.roundWind = later.after.roundWind;
+    if (later.before.roundNumber !== later.after.roundNumber) state.roundNumber = later.after.roundNumber;
+  }
   if (state.honba < 0 || state.kyotaku < 0) throw new Error('Undo would produce negative counters.');
   const event: RoundEvent = {
     id: metadata.id,

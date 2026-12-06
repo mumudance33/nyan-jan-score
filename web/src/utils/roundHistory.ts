@@ -61,6 +61,12 @@ export function historyDetails(event: RoundEvent): { title: string; details: str
   if (event.type === 'MANUAL_CORRECTION') {
     if (event.honbaDelta) details.push(`本場：${before.honba}本 → ${event.after.honba}本`);
     if (event.kyotakuDelta) details.push(`供託：${before.kyotaku}本 → ${event.after.kyotaku}本`);
+    if (before.dealerIndex !== event.after.dealerIndex) {
+      details.push(`親：${before.players[before.dealerIndex]?.name ?? '不明'} → ${event.after.players[event.after.dealerIndex]?.name ?? '不明'}`);
+    }
+    if (before.roundWind !== event.after.roundWind || before.roundNumber !== event.after.roundNumber) {
+      details.push(`局：${WINDS[before.roundWind]}${before.roundNumber}局 → ${WINDS[event.after.roundWind]}${event.after.roundNumber}局`);
+    }
   }
   return { title, details };
 }
