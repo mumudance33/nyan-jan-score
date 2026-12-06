@@ -19,3 +19,58 @@ button {
 button:disabled {
   cursor: not-allowed;
 }
+
+.win-details {
+  display: grid;
+  gap: 1rem;
+}
+
+.win-players {
+  display: grid;
+  gap: 1rem;
+}
+
+.win-score {
+  min-width: 0;
+}
+
+@media (orientation: landscape) and (min-width: 800px) and (min-height: 500px) {
+  .win-dialog {
+    max-width: 1100px;
+    padding: 1rem 1.25rem;
+  }
+
+  .win-dialog-header {
+    margin-bottom: 0.5rem;
+  }
+
+  .win-details {
+    grid-template-columns: minmax(270px, 0.8fr) minmax(0, 1.6fr);
+    gap: 0.5rem 1rem;
+  }
+
+  .win-players {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 0.5rem;
+  }
+
+  .win-player-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  .win-player-options > * {
+    min-height: 2.75rem;
+  }
+
+  .win-triple-note,
+  .win-actions,
+  .win-details > [role="alert"] {
+    grid-column: 1 / -1;
+  }
+
+  .win-score table button {
+    min-height: 2.75rem;
+  }
+}

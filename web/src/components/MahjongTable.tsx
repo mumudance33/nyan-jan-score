@@ -21,12 +21,12 @@ type DialogMode = 'WIN' | 'DRAW' | 'ABORTIVE_DRAW' | 'CHONBO' | null;
 type ActionStep = 'DETAILS' | 'RIICHI';
 
 const WINDS = ['東', '南', '西', '北'];
-function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+function Modal({ title, children, onClose, winLayout = false }: { title: string; children: ReactNode; onClose: () => void; winLayout?: boolean }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-5" role="presentation">
       <section role="dialog" aria-modal="true" aria-label={title}
-        className="max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-7">
-        <div className="mb-5 flex items-center justify-between gap-4">
+        className={`max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-7 ${winLayout ? 'win-dialog' : ''}`}>
+        <div className={`mb-5 flex items-center justify-between gap-4 ${winLayout ? 'win-dialog-header' : ''}`}>
           <h2 className="text-2xl font-black text-slate-900">{title}</h2>
           <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold">閉じる</button>
         </div>
@@ -65,6 +65,7 @@ export default function MahjongTable({
   const [loserId, setLoserId] = useState('');
   const [winnerValues, setWinnerValues] = useState<Record<string, string>>({});
   const [otherHanByWinner, setOtherHanByWinner] = useState<Record<string, number>>({});
+  const [scoreWinnerId, setScoreWinnerId] = useState('');
   const [riichiIds, setRiichiIds] = useState<string[]>([]);
   const [tenpaiIds, setTenpaiIds] = useState<string[]>([]);
   const [abortiveReason, setAbortiveReason] = useState<'KYUUSHU_KYUUHAI' | 'FOUR_WINDS' | 'FOUR_RIICHI' | 'FOUR_KANS'>('KYUUSHU_KYUUHAI');
@@ -175,6 +176,7 @@ export default function MahjongTable({
     setLoserId('');
     setWinnerValues({});
     setOtherHanByWinner({});
+    setScoreWinnerId('');
     setRiichiIds([]);
     setTenpaiIds([]);
     setChonboId(state?.players[0]?.id ?? '');
@@ -386,23 +388,13 @@ export default function MahjongTable({
       </section>
 
       {dialog === 'WIN' && (
-        <Modal title={step === 'DETAILS' ? 'アガリを入力' : 'この局のリーチは？'} onClose={closeDialog}>
+        <Modal title={step === 'DETAILS' ? `${method === 'RON' ? 'ロン' : 'ツモ'}を入力` : 'この局のリーチは？'} onClose={closeDialog} winLayout={step === 'DETAILS'}>
           {step === 'DETAILS' ? (
-            <div className="space-y-5">
+            <div className="win-details">
+              <div className="win-players">
               <fieldset>
-                <legend className="font-bold">アガリ方法</legend>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  {(['RON', 'TSUMO'] as const).map((value) => (
-                    <button key={value} type="button" onClick={() => { setMethod(value); setWinnerIds([]); setWinnerValues({}); setOtherHanByWinner({}); setLoserId(''); }}
-                      className={`min-h-12 rounded-xl border font-bold ${method === value ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300'}`}>
-                      {value === 'RON' ? 'ロン' : 'ツモ'}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
-              <fieldset>
-                <legend className="font-bold">アガリ者{method === 'RON' && state.playerCount === 4 ? '（3人選択でトリロン扱い）' : ''}</legend>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <legend className="font-bold">アガリ者</legend>
+                <div className="win-player-options mt-2 grid gap-2 sm:grid-cols-2">
                   {state.players.map((player) => (
                     <label key={player.id} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-3">
                       <input type={method === 'TSUMO' ? 'radio' : 'checkbox'} name="winner"
@@ -410,6 +402,7 @@ export default function MahjongTable({
                         onChange={(event) => {
                           const checked = event.target.checked;
                           if (checked && player.id === loserId) setLoserId('');
+                          if (checked) setScoreWinnerId(player.id);
                           setWinnerIds((current) => method === 'TSUMO'
                             ? checked ? [player.id] : []
                             : setSelectedId(current, player.id, checked));
@@ -422,7 +415,7 @@ export default function MahjongTable({
               {method === 'RON' && (
                 <fieldset>
                   <legend className="font-bold">放銃者</legend>
-                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <div className="win-player-options mt-2 grid gap-2 sm:grid-cols-2">
                     {state.players.filter((player) => !winnerIds.includes(player.id)).map((player) => (
                       <button key={player.id} type="button" aria-pressed={loserId === player.id}
                         onClick={() => setLoserId(player.id)}
@@ -433,7 +426,21 @@ export default function MahjongTable({
                   </div>
                 </fieldset>
               )}
-              {!handleTripleRon() && winnerIds.map((id) => {
+              {method === 'RON' && state.playerCount === 4 && <p className="win-triple-note text-sm text-slate-600">3人選択でトリロン</p>}
+              </div>
+              <div className="win-score">
+              {!handleTripleRon() && winnerIds.length > 1 && (
+                <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="点数を入力するアガリ者">
+                  {winnerIds.map((id) => (
+                    <button key={id} type="button" aria-pressed={(winnerIds.includes(scoreWinnerId) ? scoreWinnerId : winnerIds[0]) === id}
+                      onClick={() => setScoreWinnerId(id)}
+                      className={`min-h-11 rounded-lg border px-3 font-bold ${(winnerIds.includes(scoreWinnerId) ? scoreWinnerId : winnerIds[0]) === id ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300'}`}>
+                      {state.players.find((player) => player.id === id)?.name} {selectedValue(id) ? '✓' : '未選択'}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {!handleTripleRon() && winnerIds.filter((id) => id === (winnerIds.includes(scoreWinnerId) ? scoreWinnerId : winnerIds[0])).map((id) => {
                 const player = state.players.find((candidate) => candidate.id === id)!;
                 const chosen = selectedValue(id);
                 const isDealer = id === state.players[state.dealerIndex].id;
@@ -451,7 +458,7 @@ export default function MahjongTable({
                   return option ? (
                     <button type="button" aria-pressed={winnerValues[id] === label}
                       aria-label={`${player.name} ${han}翻${fu}符 ${describePayment(option.value)}`}
-                      onClick={() => setWinnerValues((current) => ({ ...current, [id]: label }))}
+                      onClick={() => { setWinnerValues((current) => ({ ...current, [id]: label })); setOtherHanByWinner((current) => ({ ...current, [id]: 0 })); }}
                       className={`min-h-12 w-full rounded-lg border px-1 font-bold ${winnerValues[id] === label ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white'}`}>
                       {describePayment(option.value)}
                     </button>
@@ -465,7 +472,7 @@ export default function MahjongTable({
                       {method === 'RON' ? 'ロンの基本点' : isDealer ? 'ツモ：子1人あたりの基本支払点' : 'ツモ：子 / 親の基本支払点'}
                       （本場・供託を除く）
                     </p>
-                    <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={`${player.name}の翻と符の点数表`}>
+                    {!(otherHan > 0) && <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={`${player.name}の翻と符の点数表`}>
                       <table className="w-full border-separate border-spacing-1 text-center text-sm">
                         <thead><tr><th scope="col">翻＼符</th>{COMMON_FU_VALUES.map((fu) => <th scope="col" key={fu} className="min-w-20">{fu}符</th>)}<th scope="col" className="min-w-20">その他</th></tr></thead>
                         <tbody>{[1, 2, 3, 4].map((han) => (
@@ -481,17 +488,18 @@ export default function MahjongTable({
                           </tr>
                         ))}</tbody>
                       </table>
-                    </div>
+                    </div>}
                     {otherHan > 0 && (
                       <div className="mt-3 overflow-x-auto" role="region" tabIndex={0} aria-label={`${player.name} ${otherHan}翻のその他の符`}>
-                        <p className="font-bold">{otherHan}翻：その他の符</p>
+                        <div className="flex items-center justify-between gap-2"><p className="font-bold">{otherHan}翻：その他の符</p>
+                          <button type="button" onClick={() => setOtherHanByWinner((current) => ({ ...current, [id]: 0 }))} className="min-h-11 rounded-lg border px-3 font-bold">点数表に戻る</button>
+                        </div>
                         <table className="w-full border-separate border-spacing-1 text-center text-sm">
                           <thead><tr>{OTHER_FU_VALUES.map((fu) => <th scope="col" key={fu} className="min-w-20">{fu}符</th>)}</tr></thead>
                           <tbody><tr>{OTHER_FU_VALUES.map((fu) => <td key={fu}>{renderFuButton(otherHan, fu)}</td>)}</tr></tbody>
                         </table>
                       </div>
                     )}
-                    <p className="mt-2 text-sm text-slate-600">表は横にスクロールできます。</p>
                     <p className="mt-3 font-bold">満貫以上</p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {LIMITS.map((option) => (
@@ -510,8 +518,9 @@ export default function MahjongTable({
                   </fieldset>
                 );
               })}
+              </div>
               {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-bold text-red-800">{dialogError}</p>}
-              <div className="flex justify-end gap-2">
+              <div className="win-actions flex justify-end gap-2">
                 <button type="button" onClick={closeDialog} className={secondaryButtonClass}>キャンセル</button>
                 <button type="button" disabled={winnerIds.length === 0 || winnerIds.length > (method === 'RON' && state.playerCount === 4 ? 3 : 2)
                   || (!handleTripleRon() && winnerIds.some((id) => !selectedValue(id))) || (method === 'RON' && (!loserId || winnerIds.includes(loserId))) || busy}
