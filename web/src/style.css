@@ -26,6 +26,19 @@ button:disabled {
   color: #fff;
 }
 
+.center-history {
+  grid-area: 3 / 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.5rem;
+  font-size: clamp(0.7rem, 1.4vw, 0.9rem);
+}
+.center-history h2 { font-weight: 900; }
+.center-history li { padding: 0.15rem 0; overflow-wrap: anywhere; }
+.center-history-score { white-space: nowrap; }
+.center-history-positive { color: #86efac; font-weight: bold; }
+.center-history-negative { color: #fca5a5; font-weight: bold; }
 .center-table {
   position: relative;
   display: grid;
@@ -128,6 +141,77 @@ button:disabled {
   text-align: center;
 }
 .center-round { font-size: clamp(1.2rem, 3vw, 2rem); color: #fbbf24; }
+.center-status { display: flex; align-items: center; justify-content: center; gap: clamp(0.5rem, 2vw, 1.5rem); max-width: 100%; }
+.center-round-info { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.center-clock { font-size: clamp(1rem, 2vw, 1.4rem); font-weight: bold; font-variant-numeric: tabular-nums; }
+.center-corrections { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 0.5rem; }
+.center-correction { display: flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
+.center-controls .center-correction button { min-height: 2rem; min-width: 2rem; padding: 0.1rem 0.4rem; }
+.center-actions { display: flex; justify-content: center; gap: 0.3rem; max-width: 100%; }
+.center-controls .center-actions button { min-width: 0; padding: 0.3rem clamp(0.2rem, 1vw, 0.8rem); font-size: clamp(0.7rem, 1.4vw, 1rem); white-space: nowrap; }
+.dice-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(90vw, 380px);
+  max-height: 90dvh;
+  overflow: auto;
+  border: 1px solid #71807a;
+  border-radius: 1.25rem;
+  padding: 1.5rem;
+  background: #202725;
+  color: #fff;
+  text-align: center;
+  box-shadow: 0 1rem 3rem #0008;
+}
+.dice-dialog::backdrop { background: #000b; }
+.dice-dialog h2 { font-size: 1.5rem; font-weight: 900; }
+.dice-scene { display: flex; justify-content: center; gap: 2.5rem; padding: 2.75rem 1rem; }
+.dice-perspective { width: 70px; height: 70px; perspective: 500px; }
+.dice-cube {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--dice-x)) rotateY(var(--dice-y));
+}
+.dice-rolling { animation: dice-roll 1.6s cubic-bezier(0.15, 0.65, 0.25, 1) both; }
+.dice-perspective:nth-child(2) .dice-rolling { animation-name: dice-roll-other; }
+.dice-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  place-items: center;
+  padding: 9px;
+  border: 1px solid #b4b1a9;
+  border-radius: 10px;
+  background: #fffdf5;
+  box-shadow: inset 0 0 8px #0002;
+  backface-visibility: hidden;
+}
+.dice-pip { width: 11px; height: 11px; border-radius: 50%; background: #252525; }
+.dice-face-1 .dice-pip { width: 17px; height: 17px; background: #c62828; }
+.dice-face-1 { transform: translateZ(35px); }
+.dice-face-2 { transform: rotateY(90deg) translateZ(35px); }
+.dice-face-3 { transform: rotateX(90deg) translateZ(35px); }
+.dice-face-4 { transform: rotateX(-90deg) translateZ(35px); }
+.dice-face-5 { transform: rotateY(-90deg) translateZ(35px); }
+.dice-face-6 { transform: rotateY(180deg) translateZ(35px); }
+@keyframes dice-roll {
+  from { transform: rotateX(calc(var(--dice-x) - 720deg)) rotateY(calc(var(--dice-y) - 1080deg)); }
+  to { transform: rotateX(var(--dice-x)) rotateY(var(--dice-y)); }
+}
+@keyframes dice-roll-other {
+  from { transform: rotateX(calc(var(--dice-x) + 1080deg)) rotateY(calc(var(--dice-y) - 720deg)); }
+  to { transform: rotateX(var(--dice-x)) rotateY(var(--dice-y)); }
+}
+.dice-result { min-height: 1.5em; font-size: 1.25rem; font-weight: bold; }
+.dice-dialog-actions { display: flex; justify-content: center; gap: 0.75rem; margin-top: 1rem; }
+.dice-dialog-actions button { min-height: 2.75rem; min-width: 6rem; padding: 0.5rem 1rem; border: 1px solid #9aaba3; border-radius: 0.7rem; font-weight: bold; background: #34443d; }
+.dice-dialog-actions button:last-child { background: #047857; }
+.dice-dialog-actions button:disabled { opacity: 0.5; }
+@media (prefers-reduced-motion: reduce) { .dice-rolling { animation: none; } }
 .center-error { position: absolute; z-index: 3; top: 0; left: 15%; right: 15%; padding: 0.5rem; background: #991b1b; border-radius: 0.5rem; }
 .rotated-modal { position: absolute; top: 50%; left: 50%; margin: 0; }
 .rotated-modal-quarter { width: min(94dvh, 1100px); max-width: 94dvh; max-height: 94vw; }

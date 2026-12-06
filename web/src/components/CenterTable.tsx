@@ -1,26 +1,37 @@
 import { useEffect, useRef, useState } from 'react';
-import type { RoundState } from '../types/mahjong';
+import type { ManualCorrection, RoundEvent, RoundState } from '../types/mahjong';
 import { getCurrentSeatLabel } from '../utils/mahjongEngine';
 import { rollDice } from '../utils/dice';
 import { centerSeat } from '../utils/centerSeats';
 import { chooseRiichiSoundIndex, prepareRiichiSound } from '../utils/riichiSound';
+import DiceDialog from './DiceDialog';
 
 interface Props {
   state: RoundState;
+  winEvents: RoundEvent[];
   busy: boolean;
   locked: boolean;
   onWin: (id: string, angle: number) => void;
   onRiichi: (id: string, cancel: boolean) => Promise<void>;
+  onCorrection: (correction: ManualCorrection) => Promise<void>;
+  correctionLocked: boolean;
   onDraw: () => void;
   onSettings: () => void;
 }
 
-export default function CenterTable({ state, busy, locked, onWin, onRiichi, onDraw, onSettings }: Props) {
+export default function CenterTable({ state, winEvents, busy, locked, correctionLocked, onWin, onRiichi, onCorrection, onDraw, onSettings }: Props) {
   const [dice, setDice] = useState<[number, number] | null>(null);
+  const [pendingDice, setPendingDice] = useState<[number, number] | null>(null);
   const [error, setError] = useState('');
   const [riichiEffect, setRiichiEffect] = useState<{ playerId: string; sequence: number } | null>(null);
+  const [now, setNow] = useState(() => new Date());
   const soundUrls = useRef<string[] | null>(null);
   const soundLoadError = useRef(false);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -101,14 +112,50 @@ export default function CenterTable({ state, busy, locked, onWin, onRiichi, onDr
   function roll() {
     setError('');
     try {
-      setDice(rollDice());
+      setPendingDice(rollDice());
     } catch (cause) {
       setError(cause instanceof Error ? `サイコロを振れませんでした: ${cause.message}` : 'サイコロを振れませんでした。');
     }
   }
 
+  async function correct(correction: ManualCorrection) {
+    setError('');
+    try {
+      await onCorrection(correction);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '補正を保存できませんでした。');
+    }
+  }
+
   return (
     <section className="center-table" aria-label="卓中央画面">
+    <aside className="center-history" aria-label="アガリ履歴" tabIndex={0}>
+      <h2>アガリ履歴</h2>
+      {winEvents.length === 0 ? <p>履歴なし</p> : (
+        <ol>
+          {winEvents.map((event) => (
+            <li key={event.id}>
+              <strong>{['東', '南', '西'][event.before.roundWind]}{event.before.roundNumber}局 {event.before.honba}本場</strong>
+              {event.before.players.map((player) => {
+                const recordedDelta = event.scoreDeltas[player.id];
+                if (recordedDelta === undefined) return null;
+                const delta = recordedDelta - (event.before.declaredRiichiPlayerIds?.includes(player.id) ? 1_000 : 0);
+                if (!delta) return null;
+                return <span key={player.id} className="center-history-score">
+                  {' '}{player.name}
+                  <span className={delta > 0 ? 'center-history-positive' : 'center-history-negative'}>
+                    {delta > 0 ? '+' : '-'}{Math.abs(delta).toLocaleString('ja-JP')}
+                  </span>
+                </span>;
+              })}
+              {' '}<time dateTime={event.occurredAt}>{new Date(event.occurredAt).toLocaleTimeString('ja-JP', {
+                hour: '2-digit', minute: '2-digit', hour12: false,
+              })}</time>
+            </li>
+          ))}
+        </ol>
+      )}
+    </aside>
       {state.players.map((player, index) => {
         const declared = state.declaredRiichiPlayerIds?.includes(player.id) ?? false;
         const dealer = index === state.dealerIndex;
@@ -134,13 +181,37 @@ export default function CenterTable({ state, busy, locked, onWin, onRiichi, onDr
         );
       })}
       <div className="center-controls">
-        <strong className="center-round">{['東', '南', '西'][state.roundWind]}{state.roundNumber}局</strong>
-        <span>本場 {state.honba}　供託 {state.kyotaku}</span>
-        <button type="button" disabled={busy || locked} onClick={onDraw}>流局</button>
-        <button type="button" onClick={roll} aria-label="サイコロを振る">🎲 {dice ? `${dice[0]} ・ ${dice[1]}` : 'サイコロ'}</button>
-        <button type="button" onClick={onSettings}>設定・その他</button>
+        <div className="center-status">
+          <div className="center-round-info">
+            <strong className="center-round">{['東', '南', '西'][state.roundWind]}{state.roundNumber}局</strong>
+            <div className="center-corrections">
+              {([
+                { label: '本場', value: state.honba, key: 'honba' },
+                { label: '供託', value: state.kyotaku, key: 'kyotaku' },
+              ] as const).map(({ label, value, key }) => (
+                <div key={key} className="center-correction">
+                  <button type="button" aria-label={`${label}を減らす`} disabled={busy || correctionLocked || value === 0}
+                    onClick={() => void correct({ [key]: -1 })}>−</button>
+                  <span>{label} {value}</span>
+                  <button type="button" aria-label={`${label}を増やす`} disabled={busy || correctionLocked}
+                    onClick={() => void correct({ [key]: 1 })}>＋</button>
+                </div>
+              ))}
+            </div>
+          </div>
+          <time className="center-clock" aria-label="現在時刻" dateTime={now.toISOString()}>
+            {now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', hour12: false })}
+          </time>
+        </div>
+        <div className="center-actions">
+          <button type="button" disabled={busy || locked} onClick={onDraw}>流局</button>
+          <button type="button" onClick={roll} aria-label="サイコロを振る">🎲 {dice ? `${dice[0]} ・ ${dice[1]}` : 'サイコロ'}</button>
+          <button type="button" onClick={onSettings}>設定・その他</button>
+        </div>
       </div>
       {error && <p role="alert" className="center-error">{error}</p>}
+      {pendingDice && <DiceDialog result={pendingDice} onCancel={() => setPendingDice(null)}
+        onConfirm={() => { setDice(pendingDice); setPendingDice(null); }} />}
     </section>
   );
 }

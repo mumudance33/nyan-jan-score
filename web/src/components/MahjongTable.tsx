@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ManualCorrection, Match, RoundAction, RoundEvent, RoundState, WinHandValue } from '../types/mahjong';
-import { getCurrentSeatLabel, calculateRuleWinPayment } from '../utils/mahjongEngine';
+import { getCurrentSeatLabel, calculateRuleWinPayment, applyRoundAction } from '../utils/mahjongEngine';
 import { COMMON_FU_VALUES, OTHER_FU_VALUES, LIMITS, handOptions } from '../utils/winOptions';
 import { filterHistory, historyDetails, type HistoryFilter } from '../utils/roundHistory';
 import CenterTable from './CenterTable';
@@ -23,7 +23,7 @@ interface MahjongTableProps {
 }
 
 type DialogMode = 'WIN' | 'WIN_METHOD' | 'DRAW' | 'ABORTIVE_DRAW' | 'CHONBO' | null;
-type ActionStep = 'DETAILS' | 'RIICHI';
+type ActionStep = 'DETAILS' | 'RIICHI' | 'PREVIEW';
 
 const WINDS = ['東', '南', '西', '北'];
 function Modal({ title, children, onClose, winLayout = false, rotation = 0 }: { title: string; children: ReactNode; onClose: () => void; winLayout?: boolean; rotation?: number }) {
@@ -93,6 +93,8 @@ export default function MahjongTable({
   const [centerSettings, setCenterSettings] = useState(false);
   const [centerWinner, setCenterWinner] = useState('');
   const [dialogRotation, setDialogRotation] = useState(0);
+  const [multipleRon, setMultipleRon] = useState(false);
+  const [preview, setPreview] = useState<{ action: RoundAction; event: RoundEvent } | null>(null);
 
   useEffect(() => {
     setHistoryFilter('ALL');
@@ -163,6 +165,10 @@ export default function MahjongTable({
   }, [events]);
   const visibleHistory = useMemo(() => filterHistory(events, halfGameId, historyFilter), [events, halfGameId, historyFilter]);
   const undoneHistoryIds = useMemo(() => new Set(events.flatMap((event) => event.undoOf ? [event.undoOf] : [])), [events]);
+  const centerWinHistory = useMemo(
+    () => filterHistory(events, halfGameId, 'WIN').filter((event) => !undoneHistoryIds.has(event.id)),
+    [events, halfGameId, undoneHistoryIds],
+  );
 
   if (!halfGame || !state) {
     return (
@@ -175,6 +181,7 @@ export default function MahjongTable({
 
   const roundIsLocked = halfGame.status !== 'IN_PROGRESS' || match.status !== 'IN_PROGRESS' || state.ended;
   const correctionIsLocked = halfGame.status !== 'IN_PROGRESS' || match.status !== 'IN_PROGRESS';
+  const centerFlow = centerMode && !centerSettings;
   const isThreePlayer = state.playerCount === 3;
   const availableAbortiveReasons = isThreePlayer
     ? [{ value: 'KYUUSHU_KYUUHAI' as const, label: '九種九牌' }, { value: 'FOUR_KANS' as const, label: '四槓散了' }]
@@ -202,6 +209,8 @@ export default function MahjongTable({
     setActionError('');
     setCenterWinner('');
     setDialogRotation(0);
+    setMultipleRon(false);
+    setPreview(null);
   }
 
   function openCenterWin(id: string, angle: number) {
@@ -261,6 +270,62 @@ export default function MahjongTable({
     return method === 'RON' && state?.playerCount === 4 && winnerIds.length === 3;
   }
 
+  function makeWinAction(): RoundAction {
+    return {
+      type: 'WIN',
+      method,
+      winners: winnerIds.map((playerId) => ({
+        playerId,
+        value: handleTripleRon() ? { kind: 'LIMIT', limit: 'MANGAN' } : selectedValue(playerId)!,
+      })),
+      ...(method === 'RON' ? { loserId } : {}),
+      riichiPlayerIds: handleTripleRon() ? [] : riichiIds,
+    };
+  }
+
+  function showActionPreview(action: RoundAction) {
+    if (!state) return;
+    setDialogError('');
+    try {
+      const { event } = applyRoundAction(state, match.rules, action, {
+        id: 'preview', matchId: match.id, halfGameId,
+      });
+      setPreview({ action, event });
+      setStep('PREVIEW');
+    } catch (error) {
+      setDialogError(error instanceof Error ? error.message : '点数を確認できませんでした。');
+    }
+  }
+
+  function renderPreview() {
+    if (!preview) return null;
+    return (
+      <div className="space-y-4">
+        {preview.event.action?.type === 'ABORTIVE_DRAW' && <p className="font-bold">トリロンは途中流局になります。</p>}
+        <div className="grid gap-2 sm:grid-cols-2">
+          {state!.players.map((player) => {
+            const delta = preview.event.scoreDeltas[player.id];
+            const after = preview.event.after.players.find((candidate) => candidate.id === player.id)!;
+            return <div key={player.id} className="rounded-xl border border-slate-200 p-3">
+              <p className="font-bold">{player.name}</p>
+              <p className={`text-xl font-black tabular-nums ${delta < 0 ? 'text-red-700' : 'text-emerald-700'}`}>
+                {delta > 0 ? '+' : delta < 0 ? '−' : ''}{formattedScore(Math.abs(delta))}点
+              </p>
+              <p className="text-sm text-slate-600">{formattedScore(player.score)} → {formattedScore(after.score)}点</p>
+            </div>;
+          })}
+        </div>
+        {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 font-bold text-red-800">{dialogError}</p>}
+        <div className="flex justify-between gap-2">
+          <button type="button" disabled={busy} onClick={() => { setStep('DETAILS'); setDialogError(''); }} className={secondaryButtonClass}>戻る</button>
+          <button type="button" disabled={busy} onClick={() => void commitAction(preview.action)} className={submitButtonClass}>
+            {busy ? '保存中…' : '確定して局を進める'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   async function handleTableOperation(operation: () => Promise<void>) {
     setActionError('');
     try {
@@ -308,8 +373,8 @@ export default function MahjongTable({
 
   return (
     <main className={centerMode && !centerSettings ? 'center-main' : 'mx-auto min-h-screen max-w-7xl px-3 py-4 sm:px-6 sm:py-7'}>
-      {centerMode && !centerSettings && <CenterTable state={state} busy={busy} locked={roundIsLocked}
-        onWin={openCenterWin} onRiichi={onRiichi} onDraw={() => openDialog('DRAW')} onSettings={() => setCenterSettings(true)} />}
+      {centerMode && !centerSettings && <CenterTable state={state} winEvents={centerWinHistory} busy={busy} locked={roundIsLocked} correctionLocked={correctionIsLocked}
+        onWin={openCenterWin} onRiichi={onRiichi} onCorrection={onCorrection} onDraw={() => openDialog('DRAW')} onSettings={() => setCenterSettings(true)} />}
       <div hidden={centerMode && !centerSettings}>
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -514,15 +579,14 @@ export default function MahjongTable({
         </Modal>
       )}
       {dialog === 'WIN' && (
-        <Modal title={step === 'DETAILS' ? `${method === 'RON' ? 'ロン' : 'ツモ'}を入力` : 'この局のリーチは？'} onClose={closeDialog} winLayout={step === 'DETAILS'} rotation={dialogRotation}>
+        <Modal title={step === 'DETAILS' ? `${method === 'RON' ? 'ロン' : 'ツモ'}を入力` : step === 'RIICHI' ? 'この局のリーチは？' : '点数の確認'} onClose={closeDialog} winLayout={step === 'DETAILS'} rotation={dialogRotation}>
           {step === 'DETAILS' ? (
             <div className="win-details">
               <div className="win-players">
               <fieldset>
                 <legend className="font-bold">{centerWinner ? `アガリ者：${state.players.find((player) => player.id === centerWinner)?.name}` : 'アガリ者'}</legend>
-                {centerWinner && method === 'RON' && <p className="text-sm text-slate-600">ダブロン・トリロンの場合は他のアガリ者を追加してください。</p>}
                 <div className="win-player-options mt-2 grid gap-2 sm:grid-cols-2">
-                  {state.players.filter((player) => !centerWinner || (method === 'RON' && player.id !== centerWinner)).map((player) => (
+                  {!centerWinner && state.players.map((player) => (
                     <label key={player.id} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-3">
                       <input type={method === 'TSUMO' ? 'radio' : 'checkbox'} name="winner"
                         disabled={Boolean(centerWinner) && (player.id === centerWinner || method === 'TSUMO')}
@@ -554,7 +618,39 @@ export default function MahjongTable({
                   </div>
                 </fieldset>
               )}
-              {method === 'RON' && state.playerCount === 4 && <p className="win-triple-note text-sm text-slate-600">3人選択でトリロン</p>}
+              {centerWinner && method === 'RON' && (
+                <div className="win-triple-note">
+                  <label className="flex min-h-12 items-center gap-3 rounded-xl border-2 border-red-600 bg-red-50 px-3 font-bold text-red-900">
+                    <input type="checkbox" checked={multipleRon} onChange={(event) => {
+                      setMultipleRon(event.target.checked);
+                      if (!event.target.checked) {
+                        setWinnerIds([centerWinner]);
+                        focusWinner(centerWinner);
+                      }
+                    }} />
+                    ダブロン・トリロン
+                  </label>
+                  {multipleRon && selectedValue(centerWinner) && (
+                    <fieldset className="mt-2">
+                      <legend className="font-bold">他のアガリ者</legend>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        {state.players.filter((player) => player.id !== centerWinner && player.id !== loserId).map((player) => (
+                          <label key={player.id} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-3">
+                            <input type="checkbox" checked={winnerIds.includes(player.id)} onChange={(event) => {
+                              setWinnerIds((current) => setSelectedId(current, player.id, event.target.checked));
+                              if (event.target.checked) focusWinner(player.id);
+                            }} />
+                            <span className="font-semibold">{player.name}{player.id === state.players[state.dealerIndex].id ? '（親）' : ''}</span>
+                          </label>
+                        ))}
+                      </div>
+                      {state.playerCount === 4 && <p className="mt-1 text-sm text-slate-600">3人選択でトリロン（途中流局）</p>}
+                    </fieldset>
+                  )}
+                  {multipleRon && !selectedValue(centerWinner) && <p className="mt-1 text-sm text-slate-600">まず1人目の点数を入力してください。</p>}
+                </div>
+              )}
+              {!centerWinner && method === 'RON' && state.playerCount === 4 && <p className="win-triple-note text-sm text-slate-600">3人選択でトリロン</p>}
               </div>
               <div className="win-score">
               {!handleTripleRon() && winnerIds.length > 1 && (
@@ -660,29 +756,24 @@ export default function MahjongTable({
               </div>
               {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-bold text-red-800">{dialogError}</p>}
               <div className="win-actions flex justify-end gap-2">
+                {centerFlow && !handleTripleRon() && <button type="button" onClick={() => setStep('RIICHI')} className={secondaryButtonClass}>リーチ棒修正</button>}
                 <button type="button" onClick={closeDialog} className={secondaryButtonClass}>キャンセル</button>
                 <button type="button" disabled={winnerIds.length === 0 || winnerIds.length > (method === 'RON' && state.playerCount === 4 ? 3 : 2)
+                  || (Boolean(centerWinner) && multipleRon && winnerIds.length < 2)
                   || (!handleTripleRon() && winnerIds.some((id) => !selectedValue(id))) || (method === 'RON' && (!loserId || winnerIds.includes(loserId))) || busy}
                   onClick={() => {
                     setDialogError('');
-                    if (handleTripleRon()) {
-                      void commitAction({
-                        type: 'WIN',
-                        method: 'RON',
-                        winners: winnerIds.map((playerId) => ({
-                          playerId,
-                          value: { kind: 'LIMIT', limit: 'MANGAN' },
-                        })),
-                        loserId,
-                        riichiPlayerIds: [],
-                      });
+                    if (centerFlow) {
+                      showActionPreview(makeWinAction());
+                    } else if (handleTripleRon()) {
+                      void commitAction(makeWinAction());
                     } else {
                       setStep('RIICHI');
                     }
-                  }} className={submitButtonClass}>{handleTripleRon() ? 'トリロンとして確定' : '次へ'}</button>
+                  }} className={submitButtonClass}>{!centerFlow && handleTripleRon() ? 'トリロンとして確定' : '次へ'}</button>
               </div>
             </div>
-          ) : (
+          ) : step === 'PREVIEW' ? renderPreview() : (
             <div className="space-y-4">
               <p className="text-slate-700">この局に新しくリーチ宣言した人を選択してください（複数選択可）。選択した人から各1,000点を引き、供託を加算します。</p>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -698,13 +789,10 @@ export default function MahjongTable({
               {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-bold text-red-800">{dialogError}</p>}
               <div className="flex justify-between gap-2">
                 <button type="button" onClick={() => setStep('DETAILS')} className={secondaryButtonClass}>戻る</button>
-                <button type="button" disabled={busy} onClick={() => void commitAction({
-                  type: 'WIN',
-                  method,
-                  winners: winnerIds.map((playerId) => ({ playerId, value: selectedValue(playerId)! })),
-                  ...(method === 'RON' ? { loserId } : {}),
-                  riichiPlayerIds: riichiIds,
-                })} className={submitButtonClass}>{busy ? '保存中…' : '確定して局を進める'}</button>
+                {centerFlow
+                  ? <button type="button" onClick={() => setStep('DETAILS')} className={submitButtonClass}>修正を反映</button>
+                  : <button type="button" disabled={busy} onClick={() => void commitAction(makeWinAction())}
+                    className={submitButtonClass}>{busy ? '保存中…' : '確定して局を進める'}</button>}
               </div>
             </div>
           )}
@@ -712,7 +800,7 @@ export default function MahjongTable({
       )}
 
       {dialog === 'DRAW' && (
-        <Modal title={step === 'DETAILS' ? '流局を入力' : 'この局のリーチは？'} onClose={closeDialog}>
+        <Modal title={step === 'DETAILS' ? '流局を入力' : step === 'RIICHI' ? 'この局のリーチは？' : '点数の確認'} onClose={closeDialog}>
           {step === 'DETAILS' ? (
             <div className="space-y-4">
               <p className="font-bold">テンパイ者を選択（0人または全員なら罰符なし）</p>
@@ -725,12 +813,16 @@ export default function MahjongTable({
                   </label>
                 ))}
               </div>
+              {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 font-bold text-red-800">{dialogError}</p>}
               <div className="flex justify-end gap-2">
+                {centerFlow && <button type="button" onClick={() => setStep('RIICHI')} className={secondaryButtonClass}>リーチ棒修正</button>}
                 <button type="button" onClick={closeDialog} className={secondaryButtonClass}>キャンセル</button>
-                <button type="button" onClick={() => setStep('RIICHI')} className={submitButtonClass}>次へ</button>
+                <button type="button" onClick={() => centerFlow
+                  ? showActionPreview({ type: 'DRAW', tenpaiPlayerIds: tenpaiIds, riichiPlayerIds: riichiIds })
+                  : setStep('RIICHI')} className={submitButtonClass}>次へ</button>
               </div>
             </div>
-          ) : (
+          ) : step === 'PREVIEW' ? renderPreview() : (
             <div className="space-y-4">
               <p>新しくリーチした人を選択してください。リーチ料と供託を処理してからノーテン罰符を反映します。</p>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -746,8 +838,10 @@ export default function MahjongTable({
               {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-bold text-red-800">{dialogError}</p>}
               <div className="flex justify-between gap-2">
                 <button type="button" onClick={() => setStep('DETAILS')} className={secondaryButtonClass}>戻る</button>
-                <button type="button" disabled={busy} onClick={() => void commitAction({ type: 'DRAW', tenpaiPlayerIds: tenpaiIds, riichiPlayerIds: riichiIds })}
-                  className={submitButtonClass}>{busy ? '保存中…' : '確定して局を進める'}</button>
+                {centerFlow
+                  ? <button type="button" onClick={() => setStep('DETAILS')} className={submitButtonClass}>修正を反映</button>
+                  : <button type="button" disabled={busy} onClick={() => void commitAction({ type: 'DRAW', tenpaiPlayerIds: tenpaiIds, riichiPlayerIds: riichiIds })}
+                    className={submitButtonClass}>{busy ? '保存中…' : '確定して局を進める'}</button>}
               </div>
             </div>
           )}

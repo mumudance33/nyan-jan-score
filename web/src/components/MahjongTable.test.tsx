@@ -1,0 +1,261 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getDefaultRules } from '../constants/rules';
+import type { Match, RoundAction, RoundEvent, RoundState } from '../types/mahjong';
+import { applyRoundAction, cancelRiichi, declareRiichi, undoRoundProgress } from '../utils/mahjongEngine';
+import * as diceUtils from '../utils/dice';
+import MahjongTable from './MahjongTable';
+
+const players = ['A', 'B', 'C', 'D'].map((name) => ({ id: name, name, score: 25_000 }));
+const state: RoundState = {
+  playerCount: 4, players, dealerIndex: 0, roundWind: 0, roundNumber: 1,
+  honba: 1, kyotaku: 1, ended: false,
+};
+const match: Match = {
+  id: 'm', title: '対局', status: 'IN_PROGRESS', createdAt: '', updatedAt: '',
+  rules: getDefaultRules(4), players,
+  halfGames: [{ id: 'h', number: 1, startedAt: '', status: 'IN_PROGRESS', state }],
+};
+
+let container: HTMLDivElement;
+let root: Root;
+let onAction: ReturnType<typeof vi.fn<(action: RoundAction) => Promise<void>>>;
+let onCorrection: ReturnType<typeof vi.fn>;
+
+function button(text: string): HTMLButtonElement {
+  const found = [...container.querySelectorAll('button')].find((item) => item.textContent?.trim() === text && !item.closest('[hidden]'));
+  if (!found) throw new Error(`Button not found: ${text}`);
+  return found;
+}
+
+function input(label: string): HTMLInputElement {
+  const found = [...container.querySelectorAll('label')].find((item) => item.textContent?.trim() === label)?.querySelector('input');
+  if (!found) throw new Error(`Input not found: ${label}`);
+  return found;
+}
+
+async function click(element: HTMLElement) {
+  await act(async () => { element.click(); });
+}
+
+async function renderTable(events: RoundEvent[] = []) {
+  await act(async () => {
+    root.render(<MahjongTable match={match} halfGameId="h" events={events} onBack={() => {}}
+      onAction={onAction} onCorrection={onCorrection} onRiichi={async () => {}}
+      centerMode onCenterModeChange={() => {}} onUndo={async () => {}} onResume={async () => {}}
+      onSettle={async () => {}} busy={false} />);
+  });
+}
+
+beforeEach(async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  onAction = vi.fn(async () => {});
+  onCorrection = vi.fn(async () => {});
+  await renderTable();
+});
+
+afterEach(async () => {
+  await act(async () => { root.unmount(); });
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+describe('卓中央の局入力', () => {
+  it('左端の履歴に現在の半荘の有効なアガリと点数変動だけを新しい順に表示する', async () => {
+    const metadata = { id: 'win1', matchId: 'm', halfGameId: 'h', occurredAt: '2026-01-01T00:00:00Z' };
+    const action: RoundAction = {
+      type: 'WIN', method: 'RON', winners: [{ playerId: 'B', value: { kind: 'HAN_FU', han: 1, fu: 30 } }], loserId: 'A',
+    };
+    const first = applyRoundAction(state, match.rules, action, metadata);
+    const second = applyRoundAction(first.state, match.rules, action, { ...metadata, id: 'win2', occurredAt: '2026-01-01T00:01:00Z' });
+    const draw = applyRoundAction(second.state, match.rules, { type: 'DRAW', tenpaiPlayerIds: [] }, { ...metadata, id: 'draw' });
+    const otherHalf = { ...first.event, id: 'other', halfGameId: 'other' };
+    await renderTable([first.event, second.event, draw.event, otherHalf]);
+    const history = container.querySelector('[aria-label="アガリ履歴"]')!;
+    const entries = history.querySelectorAll('li');
+    expect(entries).toHaveLength(2);
+    expect(entries[0].textContent).toContain('東2局 0本場');
+    expect(entries[1].textContent).toContain('東1局 1本場');
+    const time = new Date(metadata.occurredAt).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', hour12: false });
+    expect(entries[1].textContent).toBe(`東1局 1本場 A-1,300 B+2,300 ${time}`);
+    expect(entries[1].querySelector('time')?.getAttribute('datetime')).toBe(metadata.occurredAt);
+    expect(entries[1].querySelector('div')).toBeNull();
+    expect(entries[1].textContent).not.toContain('C');
+    const undo = undoRoundProgress(second.state, second.event, [], { ...metadata, id: 'undo' });
+    await renderTable([first.event, second.event, undo.event]);
+    expect(history.querySelectorAll('li')).toHaveLength(1);
+    expect(history.textContent).toContain('東1局 1本場');
+    await renderTable([]);
+    expect(history.textContent).toContain('履歴なし');
+  });
+
+  it('卓中央の現在時刻を更新する', async () => {
+    await act(async () => { root.unmount(); });
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 6, 21, 35, 59));
+      root = createRoot(container);
+      await renderTable();
+      expect(container.querySelector('[aria-label="現在時刻"]')?.textContent?.trim()).toBe('21:35');
+      await act(async () => { vi.advanceTimersByTime(1000); });
+      expect(container.querySelector('[aria-label="現在時刻"]')?.textContent?.trim()).toBe('21:36');
+      await act(async () => { vi.advanceTimersByTime(60_000); });
+      expect(container.querySelector('[aria-label="現在時刻"]')?.textContent?.trim()).toBe('21:37');
+    } finally {
+      await act(async () => { root.unmount(); });
+      root = createRoot(container);
+      vi.useRealTimers();
+    }
+  });
+
+  it('履歴は即時宣言・取消・和了時に追加したリーチ棒を二重計上せず含む', async () => {
+    const meta = { id: 'riichi', matchId: 'm', halfGameId: 'h', occurredAt: '2026-01-01T00:00:00Z' };
+    const b = declareRiichi(state, match.rules, 'B', meta);
+    const c = declareRiichi(b.state, match.rules, 'C', { ...meta, id: 'c' });
+    const canceled = cancelRiichi(c.state, match.rules, 'C', { ...meta, id: 'cancel' });
+    const win = applyRoundAction(canceled.state, match.rules, {
+      type: 'WIN', method: 'RON', loserId: 'A',
+      winners: [{ playerId: 'B', value: { kind: 'HAN_FU', han: 1, fu: 30 } }],
+      riichiPlayerIds: ['D'],
+    }, { ...meta, id: 'win', occurredAt: '2026-01-01T00:01:00Z' });
+    await renderTable([b.event, c.event, canceled.event, win.event]);
+    const text = container.querySelector('[aria-label="アガリ履歴"] li')?.textContent;
+    const time = new Date(win.event.occurredAt).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', hour12: false });
+    expect(text).toBe(`東1局 1本場 A-1,300 B+3,300 D-1,000 ${time}`);
+  });
+
+  it('局・本場の右に時刻、操作ボタンを同じ行に配置する', () => {
+    const status = container.querySelector('.center-status')!;
+    expect(status.children[0].className).toBe('center-round-info');
+    expect(status.children[0].textContent).toContain('東1局');
+    expect(status.children[0].textContent).toContain('本場 1');
+    expect(status.children[1].getAttribute('aria-label')).toBe('現在時刻');
+    const actions = container.querySelector('.center-actions')!;
+    expect([...actions.querySelectorAll('button')].map((item) => item.textContent?.trim()))
+      .toEqual(['流局', '🎲 サイコロ', '設定・その他']);
+  });
+
+  it('サイコロは回転後のOKで反映し、キャンセルでは以前の結果を維持する', async () => {
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true, value(this: HTMLDialogElement) { this.open = true; },
+    });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+      configurable: true, value(this: HTMLDialogElement) { this.open = false; },
+    });
+    const roll = vi.spyOn(diceUtils, 'rollDice').mockReturnValueOnce([2, 5]).mockReturnValueOnce([6, 1]);
+    vi.useFakeTimers();
+    try {
+      await click(container.querySelector<HTMLButtonElement>('[aria-label="サイコロを振る"]')!);
+      expect(container.querySelector('dialog[open]')).not.toBeNull();
+      expect(container.querySelectorAll('.dice-rolling')).toHaveLength(2);
+      expect(button('OK').disabled).toBe(true);
+      expect(container.querySelector('.center-actions')?.textContent).not.toContain('2 ・ 5');
+      await act(async () => { vi.advanceTimersByTime(1600); });
+      expect(button('OK').disabled).toBe(false);
+      expect(container.querySelector('.dice-result')?.textContent).toBe('2 ・ 5');
+      await click(button('OK'));
+      expect(container.querySelector('dialog')).toBeNull();
+      expect(container.querySelector('.center-actions')?.textContent).toContain('2 ・ 5');
+      await click(container.querySelector<HTMLButtonElement>('[aria-label="サイコロを振る"]')!);
+      await act(async () => { vi.advanceTimersByTime(1600); });
+      await click(button('キャンセル'));
+      expect(container.querySelector('.center-actions')?.textContent).toContain('2 ・ 5');
+      expect(roll).toHaveBeenCalledTimes(2);
+    } finally {
+      roll.mockRestore();
+      vi.useRealTimers();
+      Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+      Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
+    }
+  });
+
+  it('サイコロの乱数取得に失敗した場合は結果を変更せずエラーを表示する', async () => {
+    const roll = vi.spyOn(diceUtils, 'rollDice').mockImplementation(() => { throw new Error('乱数エラー'); });
+    try {
+      await click(container.querySelector<HTMLButtonElement>('[aria-label="サイコロを振る"]')!);
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain('乱数エラー');
+      expect(container.querySelector('dialog')).toBeNull();
+    } finally {
+      roll.mockRestore();
+    }
+  });
+
+  it('ダブロンを選んでから2人目を入力し、全員の変動を確認して確定する', async () => {
+    await click(button('B'));
+    await click(button('ロン'));
+    await click(button('A（親）'));
+    expect(container.textContent).not.toContain('他のアガリ者');
+    await click(input('ダブロン・トリロン'));
+    expect(container.textContent).toContain('まず1人目の点数');
+    await click(container.querySelector<HTMLButtonElement>('[aria-label="B 1翻30符 1,000"]')!);
+    await click(input('C'));
+    await click(container.querySelector<HTMLButtonElement>('[aria-label="C 1翻30符 1,000"]')!);
+    await click(button('次へ'));
+    expect(container.querySelector('[aria-label="点数の確認"]')?.textContent).toContain('−2,300点');
+    expect(container.querySelector('[aria-label="点数の確認"]')?.textContent).toContain('+2,300点');
+    expect(onAction).not.toHaveBeenCalled();
+    await click(button('確定して局を進める'));
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'WIN', loserId: 'A', winners: [
+        { playerId: 'B', value: { kind: 'HAN_FU', han: 1, fu: 30 } },
+        { playerId: 'C', value: { kind: 'HAN_FU', han: 1, fu: 30 } },
+      ],
+    }));
+  });
+
+  it('トリロンは得点移動なしの確認画面を経て確定する', async () => {
+    await click(button('B'));
+    await click(button('ロン'));
+    await click(button('A（親）'));
+    await click(input('ダブロン・トリロン'));
+    await click(container.querySelector<HTMLButtonElement>('[aria-label="B 1翻30符 1,000"]')!);
+    await click(input('C'));
+    await click(input('D'));
+    await click(button('次へ'));
+    const preview = container.querySelector('[aria-label="点数の確認"]');
+    expect(preview?.textContent).toContain('トリロンは途中流局');
+    expect([...preview!.querySelectorAll('p')].filter((item) => item.textContent === '0点')).toHaveLength(4);
+    await click(button('確定して局を進める'));
+    expect(onAction.mock.calls[0][0]).toMatchObject({ type: 'WIN', method: 'RON', loserId: 'A' });
+  });
+
+  it('ツモでは供託を反映し、直接確認画面に進む', async () => {
+    await click(button('B'));
+    await click(button('ツモ'));
+    await click(container.querySelector<HTMLButtonElement>('[aria-label="B 1翻30符 300 / 500"]')!);
+    await click(button('次へ'));
+    expect(container.querySelector('[aria-label="点数の確認"]')?.textContent).toContain('+2,400点');
+    expect(container.textContent).not.toContain('この局のリーチは？');
+    await click(button('確定して局を進める'));
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'WIN', method: 'TSUMO', riichiPlayerIds: [] }));
+  });
+
+  it('流局ではリーチ棒を必要な場合だけ修正し、点数差に反映する', async () => {
+    await click(button('流局'));
+    expect(container.textContent).not.toContain('新しくリーチした人');
+    await click(button('リーチ棒修正'));
+    await click(input('B'));
+    await click(button('修正を反映'));
+    await click(input('A'));
+    await click(button('次へ'));
+    expect(container.querySelector('[aria-label="点数の確認"]')?.textContent).toContain('−2,000点');
+    await click(button('確定して局を進める'));
+    expect(onAction).toHaveBeenCalledWith({ type: 'DRAW', tenpaiPlayerIds: ['A'], riichiPlayerIds: ['B'] });
+  });
+
+  it('本場と供託のボタンは修正を保存し、失敗を表示する', async () => {
+    await click(container.querySelector<HTMLButtonElement>('[aria-label="本場を増やす"]')!);
+    await click(container.querySelector<HTMLButtonElement>('[aria-label="供託を減らす"]')!);
+    expect(onCorrection).toHaveBeenNthCalledWith(1, { honba: 1 });
+    expect(onCorrection).toHaveBeenNthCalledWith(2, { kyotaku: -1 });
+    onCorrection.mockRejectedValueOnce(new Error('保存に失敗'));
+    await click(container.querySelector<HTMLButtonElement>('[aria-label="本場を減らす"]')!);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('保存に失敗');
+  });
+});
