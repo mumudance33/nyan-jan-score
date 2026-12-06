@@ -548,3 +548,8 @@ export function getCurrentSeat(state: RoundState, playerId: string): typeof WIND
   if (index < 0) throw new Error('Unknown player.');
   return WINDS[(index - state.dealerIndex + state.playerCount) % state.playerCount];
 }
+
+export function getCurrentSeatLabel(state: RoundState, playerId: string): string {
+  const labels = { E: '東', S: '南', W: '西', N: '北' } as const;
+  return `${labels[getCurrentSeat(state, playerId)]}家`;
+}

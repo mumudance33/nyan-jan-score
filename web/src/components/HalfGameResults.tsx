@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { HalfGame, Match } from '../types/mahjong';
+import { initialWindLabel, swapSeat } from '../utils/seatOrder';
 
 interface HalfGameResultsProps {
   match: Match;
@@ -102,27 +103,35 @@ export default function HalfGameResults({ match, halfGame, busy, onNext, onFinis
                 <button type="button" onClick={() => setOrder(match.players.map((player) => player.id))}
                   className="min-h-11 rounded-xl border px-4 font-bold">登録順に戻す</button>
               </div>
+              <p className="text-sm text-slate-600">席ごとに名前をタップすると、その人と席が入れ替わります。席風は選んだ起家に合わせて表示します。</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 {order.map((playerId, index) => (
-                  <label key={`${index}-${playerId}`} className="font-bold">{['東', '南', '西', '北'][index]}家
-                    <select className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3"
-                      value={playerId} onChange={(event) => {
-                        const selected = event.target.value;
-                        setOrder((current) => current.map((id, seat) => seat === index
-                          ? selected
-                          : seat === current.indexOf(selected) ? playerId : id));
-                      }}>
-                      {halfGame.state.players.map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}
-                    </select>
-                  </label>
+                  <fieldset key={index} className="rounded-xl border border-slate-200 p-3">
+                    <legend className="font-bold">席{index + 1}（{initialWindLabel(index, order.indexOf(dealerId), order.length)}）</legend>
+                    <div className="grid grid-cols-2 gap-2">
+                      {halfGame.state.players.map((player) => (
+                        <button key={player.id} type="button" disabled={busy} aria-pressed={playerId === player.id}
+                          onClick={() => setOrder((current) => swapSeat(current, index, player.id))}
+                          className={`min-h-11 rounded-xl border px-3 font-bold disabled:opacity-50 ${playerId === player.id ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white'}`}>
+                          {player.name}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
                 ))}
               </div>
-              <label className="block font-bold">起家（東家）
-                <select className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3"
-                  value={dealerId} onChange={(event) => setDealerId(event.target.value)}>
-                  {order.map((id) => <option key={id} value={id}>{halfGame.state.players.find((player) => player.id === id)?.name}</option>)}
-                </select>
-              </label>
+              <fieldset>
+                <legend className="font-bold">起家（東家）</legend>
+                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {order.map((id) => (
+                    <button key={id} type="button" disabled={busy} aria-pressed={dealerId === id}
+                      onClick={() => setDealerId(id)}
+                      className={`min-h-11 rounded-xl border px-3 font-bold disabled:opacity-50 ${dealerId === id ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white'}`}>
+                      {halfGame.state.players.find((player) => player.id === id)?.name}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
               {error && <p role="alert" className="rounded-xl bg-red-50 p-3 font-bold text-red-800">{error}</p>}
               <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={busy || new Set(order).size !== match.rules.playerCount}

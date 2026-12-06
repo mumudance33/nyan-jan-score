@@ -7,6 +7,7 @@ import {
   calculateWinPayment,
   calculateRuleWinPayment,
   getCurrentSeat,
+  getCurrentSeatLabel,
   undoRoundProgress,
 } from './mahjongEngine';
 
@@ -43,6 +44,12 @@ function run(input: RoundState, action: RoundAction, playerCount: 3 | 4 = input.
 }
 
 describe('点数計算', () => {
+  it('親の位置に応じた東南西北の席風を表示する', () => {
+    const round = state({ dealerIndex: 1 });
+    expect(players.map((player) => getCurrentSeatLabel(round, player.id))).toEqual(['北家', '東家', '南家', '西家']);
+    const sanma = state({ playerCount: 3, players: players.slice(0, 3), dealerIndex: 1 });
+    expect(sanma.players.map((player) => getCurrentSeatLabel(sanma, player.id))).toEqual(['西家', '東家', '南家']);
+  });
   it('標準的な翻符点数を計算し、存在しない組合せを拒否する', () => {
     expect(calculateWinPayment(simpleHand, 'RON', false).ron).toBe(1_000);
     expect(calculateWinPayment(simpleHand, 'RON', true).ron).toBe(1_500);
