@@ -26,12 +26,12 @@ type DialogMode = 'WIN' | 'WIN_METHOD' | 'DRAW' | 'ABORTIVE_DRAW' | 'CHONBO' | n
 type ActionStep = 'DETAILS' | 'RIICHI' | 'PREVIEW';
 
 const WINDS = ['東', '南', '西', '北'];
-function Modal({ title, children, onClose, winLayout = false, rotation = 0 }: { title: string; children: ReactNode; onClose: () => void; winLayout?: boolean; rotation?: number }) {
+function Modal({ title, children, onClose, winLayout = false, centerHorizontalWin = false, rotation = 0 }: { title: string; children: ReactNode; onClose: () => void; winLayout?: boolean; centerHorizontalWin?: boolean; rotation?: number }) {
   return (
     <div className={`fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-5 ${rotation ? 'rotated-modal-overlay' : ''}`} role="presentation">
       <section role="dialog" aria-modal="true" aria-label={title}
         style={rotation ? { transform: `translate(-50%, -50%) rotate(${rotation}deg)` } : undefined}
-        className={`max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-5 text-slate-900 shadow-2xl sm:rounded-3xl sm:p-7 ${winLayout ? 'win-dialog' : ''} ${rotation ? `rotated-modal ${rotation === 180 ? 'rotated-modal-half' : 'rotated-modal-quarter'}` : ''}`}>
+        className={`max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-5 text-slate-900 shadow-2xl sm:rounded-3xl sm:p-7 ${winLayout ? 'win-dialog' : ''} ${centerHorizontalWin ? 'win-dialog-center-horizontal' : ''} ${rotation ? `rotated-modal ${rotation === 180 ? 'rotated-modal-half' : 'rotated-modal-quarter'}` : ''}`}>
         <div className={`mb-5 flex items-center justify-between gap-4 ${winLayout ? 'win-dialog-header' : ''}`}>
           <h2 className="text-2xl font-black text-slate-900">{title}</h2>
           <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold">閉じる</button>
@@ -586,7 +586,7 @@ export default function MahjongTable({
         </Modal>
       )}
       {dialog === 'WIN' && (
-        <Modal title={step === 'DETAILS' ? `${method === 'RON' ? 'ロン' : 'ツモ'}を入力` : step === 'RIICHI' ? 'この局のリーチは？' : '点数の確認'} onClose={closeDialog} winLayout={step === 'DETAILS'} rotation={dialogRotation}>
+        <Modal title={step === 'DETAILS' ? `${method === 'RON' ? 'ロン' : 'ツモ'}を入力` : step === 'RIICHI' ? 'この局のリーチは？' : '点数の確認'} onClose={closeDialog} winLayout={step === 'DETAILS'} centerHorizontalWin={Boolean(centerWinner) && (dialogRotation === 0 || dialogRotation === 180)} rotation={dialogRotation}>
           {step === 'DETAILS' ? (
             <div className="win-details">
               <div className="win-players">
@@ -747,7 +747,7 @@ export default function MahjongTable({
                       {LIMITS.map((option) => (
                         <button key={option.label} type="button" aria-pressed={winnerValues[id] === option.label}
                           onClick={() => setWinnerValues((current) => ({ ...current, [id]: option.label }))}
-                          className={`min-h-12 rounded-xl border px-3 font-bold ${winnerValues[id] === option.label ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white'}`}>
+                          className={`min-h-12 rounded-xl border px-3 font-bold ${option.value.limit === 'MANGAN' || option.value.limit === 'HANEMAN' || option.value.limit === 'BAIMAN' ? 'win-limit-wide' : ''} ${winnerValues[id] === option.label ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white'}`}>
                           {option.label}
                         </button>
                       ))}

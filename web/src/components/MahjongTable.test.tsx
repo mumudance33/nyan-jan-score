@@ -137,6 +137,17 @@ describe('卓中央の局入力', () => {
     expect(container.querySelector('.center-seat-left .center-top-badge')?.textContent).toBe('TOP');
   });
 
+  it('正面・向かいの和了画面だけ満貫、跳満、倍満を拡大対象にする', async () => {
+    for (const [player, horizontal] of [['A', true], ['C', true], ['B', false], ['D', false]] as const) {
+      await click(button(player));
+      await click(button('ツモ'));
+      const dialog = container.querySelector('[role="dialog"]')!;
+      expect(dialog.classList.contains('win-dialog-center-horizontal')).toBe(horizontal);
+      expect([...dialog.querySelectorAll('.win-limit-wide')].map((element) => element.textContent)).toEqual(['満貫', '跳満', '倍満']);
+      await click(button('閉じる'));
+    }
+  });
+
   it('左端の履歴に現在の半荘の有効なアガリと点数変動だけを新しい順に表示する', async () => {
     const metadata = { id: 'win1', matchId: 'm', halfGameId: 'h', occurredAt: '2026-01-01T00:00:00Z' };
     const action: RoundAction = {

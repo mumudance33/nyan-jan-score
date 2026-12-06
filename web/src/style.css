@@ -241,10 +241,18 @@ button:disabled {
   min-width: 0;
 }
 
+@media (orientation: landscape) {
+  .win-dialog-center-horizontal .win-limit-options .win-limit-wide { min-width: calc(4em + 3rem + 4px); }
+}
+
 @media (orientation: landscape) and (min-width: 500px), (max-width: 799px) {
   .win-dialog {
     max-width: 860px;
     padding: 0.75rem;
+  }
+
+  @media (orientation: landscape) and (min-width: 500px) {
+    .win-dialog-center-horizontal .win-limit-options .win-limit-wide { min-width: calc(4em + 2rem + 4px); }
   }
 
   .win-dialog-header {
