@@ -1,7 +1,8 @@
 const APP_SHELL = self.registration.scope;
 const CACHE_PREFIX = `nyan-jan-score-shell-${new URL(APP_SHELL).pathname}-`;
-const CACHE_NAME = `${CACHE_PREFIX}v2`;
-const CORE_ASSETS = ['manifest.webmanifest', 'nyan-jan-score.jpg', 'apple-touch-icon.png']
+const CACHE_NAME = `${CACHE_PREFIX}v3-__APP_BUILD__`;
+const CORE_ASSETS = ['manifest.webmanifest', 'nyan-jan-score.jpg', 'apple-touch-icon.png',
+  'Riichi1.mp3', 'Riichi2.mp3', 'Riichi3.mp3', 'Riichi4.mp3', 'Riichi5.mp3']
   .map((path) => new URL(path, APP_SHELL).href);
 
 self.addEventListener('install', (event) => {
@@ -18,7 +19,7 @@ self.addEventListener('install', (event) => {
       const url = new URL(match[1], APP_SHELL);
       if (url.origin === self.location.origin) assetUrls.add(url.href);
     }
-    await cache.addAll([...assetUrls]);
+    await cache.addAll([...assetUrls].map((url) => new Request(url, { cache: 'reload' })));
     await self.skipWaiting();
   })());
 });
@@ -33,6 +34,10 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') event.waitUntil(self.skipWaiting());
+});
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
@@ -41,7 +46,7 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       try {
-        const response = await fetch(request);
+        const response = await fetch(request, { cache: 'reload' });
         if (!response.ok) {
           const cachedShell = await caches.match(APP_SHELL);
           if (cachedShell) return cachedShell;
@@ -58,7 +63,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (!['script', 'style', 'image', 'font'].includes(request.destination)) return;
+  if (!['script', 'style', 'image', 'font'].includes(request.destination) && !CORE_ASSETS.includes(url.href)) return;
   event.respondWith((async () => {
     const cachedResponse = await caches.match(request);
     if (cachedResponse) return cachedResponse;

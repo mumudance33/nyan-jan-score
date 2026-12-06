@@ -78,6 +78,43 @@ button:disabled {
   background: #34443d;
 }
 .center-player-actions button:disabled, .center-controls button:disabled { opacity: 0.5; }
+.center-riichi-active {
+  background: #482022;
+  box-shadow: inset 0 0 0 3px #ef4444;
+}
+.center-riichi-active .center-score { color: #fca5a5; }
+.center-riichi-active .center-player-actions button[aria-pressed="true"] {
+  border-color: #fca5a5;
+  background: #b91c1c;
+  color: #fff;
+}
+.center-riichi-effect {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 3px solid #fbbf24;
+  border-radius: 0.9rem;
+  background: rgba(25, 30, 20, 0.9);
+  color: #fff3bd;
+  font-size: clamp(1.7rem, 4vw, 3.2rem);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-shadow: 0 0 0.4rem #f59e0b, 0 0 1rem #f97316;
+  pointer-events: none;
+  animation: riichi-flash 2.2s ease-out both;
+}
+
+@keyframes riichi-flash {
+  0% { opacity: 0; transform: scale(0.75); }
+  15% { opacity: 1; transform: scale(1.05); }
+  30%, 75% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .center-riichi-effect { animation: none; }
+}
 .center-controls {
   grid-area: 2 / 2;
   display: flex;
@@ -114,6 +151,27 @@ button:disabled {
   .win-dialog {
     max-width: 1100px;
     padding: 1rem 1.25rem;
+  }
+
+  .win-dialog.rotated-modal-quarter .win-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .win-dialog.rotated-modal-quarter .win-players {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .win-dialog.rotated-modal-quarter .win-players fieldset,
+  .win-dialog.rotated-modal-quarter .win-score fieldset {
+    min-width: 0;
+  }
+
+  .win-dialog.rotated-modal-quarter .win-score table {
+    table-layout: fixed;
+  }
+
+  .win-dialog.rotated-modal-quarter .win-score table th {
+    min-width: 0;
   }
 
   .win-dialog-header {

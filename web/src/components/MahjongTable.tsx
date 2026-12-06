@@ -4,6 +4,7 @@ import { getCurrentSeatLabel, calculateRuleWinPayment } from '../utils/mahjongEn
 import { COMMON_FU_VALUES, OTHER_FU_VALUES, LIMITS, handOptions } from '../utils/winOptions';
 import { filterHistory, historyDetails, type HistoryFilter } from '../utils/roundHistory';
 import CenterTable from './CenterTable';
+import { centerSeat } from '../utils/centerSeats';
 
 interface MahjongTableProps {
   match: Match;
@@ -30,7 +31,7 @@ function Modal({ title, children, onClose, winLayout = false, rotation = 0 }: { 
     <div className={`fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-5 ${rotation ? 'rotated-modal-overlay' : ''}`} role="presentation">
       <section role="dialog" aria-modal="true" aria-label={title}
         style={rotation ? { transform: `translate(-50%, -50%) rotate(${rotation}deg)` } : undefined}
-        className={`max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-7 ${winLayout ? 'win-dialog' : ''} ${rotation ? `rotated-modal ${rotation === 180 ? 'rotated-modal-half' : 'rotated-modal-quarter'}` : ''}`}>
+        className={`max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-5 text-slate-900 shadow-2xl sm:rounded-3xl sm:p-7 ${winLayout ? 'win-dialog' : ''} ${rotation ? `rotated-modal ${rotation === 180 ? 'rotated-modal-half' : 'rotated-modal-quarter'}` : ''}`}>
         <div className={`mb-5 flex items-center justify-between gap-4 ${winLayout ? 'win-dialog-header' : ''}`}>
           <h2 className="text-2xl font-black text-slate-900">{title}</h2>
           <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold">閉じる</button>
@@ -252,7 +253,7 @@ export default function MahjongTable({
     setScoreWinnerId(id);
     if (centerWinner && state) {
       const index = state.players.findIndex((player) => player.id === id);
-      if (index >= 0) setDialogRotation((state.playerCount === 4 ? [0, 90, 180, 270] : [0, 90, 270])[index]);
+      if (index >= 0) setDialogRotation(centerSeat(state.playerCount, index).rotation);
     }
   }
 
@@ -621,10 +622,21 @@ export default function MahjongTable({
                         <div className="flex items-center justify-between gap-2"><p className="font-bold">{otherHan}翻：その他の符</p>
                           <button type="button" onClick={() => setOtherHanByWinner((current) => ({ ...current, [id]: 0 }))} className="min-h-11 rounded-lg border px-3 font-bold">点数表に戻る</button>
                         </div>
-                        <table className="w-full border-separate border-spacing-1 text-center text-sm">
-                          <thead><tr>{OTHER_FU_VALUES.map((fu) => <th scope="col" key={fu} className="min-w-20">{fu}符</th>)}</tr></thead>
-                          <tbody><tr>{OTHER_FU_VALUES.map((fu) => <td key={fu}>{renderFuButton(otherHan, fu)}</td>)}</tr></tbody>
-                        </table>
+                        {dialogRotation === 90 || dialogRotation === 270 ? (
+                          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                            {OTHER_FU_VALUES.map((fu) => (
+                              <div key={fu} className="min-w-0 text-center text-sm">
+                                <span className="font-bold">{fu}符</span>
+                                {renderFuButton(otherHan, fu)}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <table className="w-full border-separate border-spacing-1 text-center text-sm">
+                            <thead><tr>{OTHER_FU_VALUES.map((fu) => <th scope="col" key={fu} className="min-w-20">{fu}符</th>)}</tr></thead>
+                            <tbody><tr>{OTHER_FU_VALUES.map((fu) => <td key={fu}>{renderFuButton(otherHan, fu)}</td>)}</tr></tbody>
+                          </table>
+                        )}
                       </div>
                     )}
                     <p className="mt-3 font-bold">満貫以上</p>
@@ -799,7 +811,7 @@ export default function MahjongTable({
       {state.ended && (
         <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-5">
           <section role="dialog" aria-modal="true" aria-labelledby="round-ended-title"
-            className="w-full max-w-xl rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl">
+            className="w-full max-w-xl rounded-t-3xl bg-white p-6 text-slate-900 shadow-2xl sm:rounded-3xl">
             <h2 id="round-ended-title" className="text-2xl font-black">半荘の終了条件に達しました</h2>
             <p className="mt-3 text-slate-700">終了条件: {state.endReason}。精算を確定するか、精算をキャンセルして局の入力を続けられます。</p>
             <button type="button" disabled={busy} onClick={() => {

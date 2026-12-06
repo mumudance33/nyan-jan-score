@@ -14,6 +14,7 @@ import {
   undoRoundProgress,
 } from './utils/mahjongEngine';
 import { calculateSettlement } from './utils/settlement';
+import { appVersion, updateApp } from './utils/appUpdate';
 
 type Page = 'HOME' | 'SETUP' | 'TABLE' | 'RECORDS';
 
@@ -55,6 +56,7 @@ export default function App() {
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [centerMode, setCenterMode] = useState(false);
+  const [updating, setUpdating] = useState(false);
 
   const refreshMatches = useCallback(async () => {
     const [allMatches, active, savedSetup, roster] = await Promise.all([
@@ -420,6 +422,21 @@ export default function App() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '確認用メモを保存できませんでした。');
     }
+
+  }
+
+  async function refreshApp() {
+    setError('');
+    setStatus('');
+    setUpdating(true);
+    try {
+      await updateApp();
+      window.location.reload();
+    } catch (cause) {
+      console.error('Unable to update the application.', cause);
+      setError('更新できませんでした。インターネット接続を確認して、もう一度お試しください。');
+      setUpdating(false);
+    }
   }
 
   if (page === 'SETUP') {
@@ -470,6 +487,13 @@ export default function App() {
         <p className="text-sm font-bold tracking-widest text-emerald-700">MAHJONG SCORE</p>
         <h1 className="mt-2 text-4xl font-black text-emerald-950 sm:text-5xl">にゃん雀スコア</h1>
         <p className="mt-3 text-lg text-slate-600">iPadで使う手入力式の麻雀点数管理アプリ</p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <span className="text-sm font-semibold text-slate-600">バージョン: {appVersion}</span>
+          <button type="button" disabled={loading || busy || updating} onClick={() => void refreshApp()}
+            className="min-h-11 rounded-xl border border-emerald-800 bg-white px-4 font-bold text-emerald-900 disabled:opacity-50">
+            {updating ? '更新を確認中…' : 'アプリを更新'}
+          </button>
+        </div>
       </header>
 
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 font-bold text-red-800">{error}</p>}
