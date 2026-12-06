@@ -585,8 +585,8 @@ export default function MahjongTable({
               <div className="win-players">
               <fieldset>
                 <legend className="font-bold">{centerWinner ? `アガリ者：${state.players.find((player) => player.id === centerWinner)?.name}` : 'アガリ者'}</legend>
-                <div className="win-player-options mt-2 grid gap-2 sm:grid-cols-2">
-                  {!centerWinner && state.players.map((player) => (
+                {!centerWinner && <div className="win-player-options mt-2 grid gap-2 sm:grid-cols-2">
+                  {state.players.map((player) => (
                     <label key={player.id} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-3">
                       <input type={method === 'TSUMO' ? 'radio' : 'checkbox'} name="winner"
                         disabled={Boolean(centerWinner) && (player.id === centerWinner || method === 'TSUMO')}
@@ -602,7 +602,7 @@ export default function MahjongTable({
                       <span className="font-semibold">{player.name}{player.id === state.players[state.dealerIndex].id ? '（親）' : ''}</span>
                     </label>
                   ))}
-                </div>
+                </div>}
               </fieldset>
               {method === 'RON' && (
                 <fieldset>
@@ -633,7 +633,7 @@ export default function MahjongTable({
                   {multipleRon && selectedValue(centerWinner) && (
                     <fieldset className="mt-2">
                       <legend className="font-bold">他のアガリ者</legend>
-                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                      <div className="win-additional-options mt-2 grid gap-2 sm:grid-cols-2">
                         {state.players.filter((player) => player.id !== centerWinner && player.id !== loserId).map((player) => (
                           <label key={player.id} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-3">
                             <input type="checkbox" checked={winnerIds.includes(player.id)} onChange={(event) => {
@@ -654,7 +654,7 @@ export default function MahjongTable({
               </div>
               <div className="win-score">
               {!handleTripleRon() && winnerIds.length > 1 && (
-                <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="点数を入力するアガリ者">
+                <div className="win-winner-tabs mb-2 flex flex-wrap gap-2" role="group" aria-label="点数を入力するアガリ者">
                   {winnerIds.map((id) => (
                     <button key={id} type="button" aria-pressed={(winnerIds.includes(scoreWinnerId) ? scoreWinnerId : winnerIds[0]) === id}
                       onClick={() => focusWinner(id)}
@@ -692,11 +692,11 @@ export default function MahjongTable({
                 return (
                   <fieldset key={id}>
                     <legend className="font-bold">{player.name}の点数</legend>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <p className="win-score-description mt-1 text-sm text-slate-600">
                       {method === 'RON' ? 'ロンの基本点' : isDealer ? 'ツモ：子1人あたりの基本支払点' : 'ツモ：子 / 親の基本支払点'}
                       （本場・供託を除く）
                     </p>
-                    {!(otherHan > 0) && <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={`${player.name}の翻と符の点数表`}>
+                    {!(otherHan > 0) && <div className="win-score-table mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={`${player.name}の翻と符の点数表`}>
                       <table className="w-full border-separate border-spacing-1 text-center text-sm">
                         <thead><tr><th scope="col">翻＼符</th>{COMMON_FU_VALUES.map((fu) => <th scope="col" key={fu} className="min-w-20">{fu}符</th>)}<th scope="col" className="min-w-20">その他</th></tr></thead>
                         <tbody>{[1, 2, 3, 4].map((han) => (
@@ -714,12 +714,12 @@ export default function MahjongTable({
                       </table>
                     </div>}
                     {otherHan > 0 && (
-                      <div className="mt-3 overflow-x-auto" role="region" tabIndex={0} aria-label={`${player.name} ${otherHan}翻のその他の符`}>
+                      <div className="win-other-fu mt-3 overflow-x-auto" role="region" tabIndex={0} aria-label={`${player.name} ${otherHan}翻のその他の符`}>
                         <div className="flex items-center justify-between gap-2"><p className="font-bold">{otherHan}翻：その他の符</p>
                           <button type="button" onClick={() => setOtherHanByWinner((current) => ({ ...current, [id]: 0 }))} className="min-h-11 rounded-lg border px-3 font-bold">点数表に戻る</button>
                         </div>
                         {dialogRotation === 90 || dialogRotation === 270 ? (
-                          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                          <div className="win-other-fu-grid mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                             {OTHER_FU_VALUES.map((fu) => (
                               <div key={fu} className="min-w-0 text-center text-sm">
                                 <span className="font-bold">{fu}符</span>
@@ -735,8 +735,8 @@ export default function MahjongTable({
                         )}
                       </div>
                     )}
-                    <p className="mt-3 font-bold">満貫以上</p>
-                    <div className="mt-2 flex flex-wrap gap-2">
+                    <p className="win-limit-title mt-3 font-bold">満貫以上</p>
+                    <div className="win-limit-options mt-2 flex flex-wrap gap-2">
                       {LIMITS.map((option) => (
                         <button key={option.label} type="button" aria-pressed={winnerValues[id] === option.label}
                           onClick={() => setWinnerValues((current) => ({ ...current, [id]: option.label }))}
@@ -746,7 +746,7 @@ export default function MahjongTable({
                       ))}
                     </div>
                     {payment && (
-                      <span className="mt-2 block text-sm text-slate-600">
+                      <span className="win-selected mt-2 block text-sm text-slate-600">
                         選択中：{winnerValues[id]}　{method === 'RON' ? `ロン ${formattedScore(payment.ron)}点` : isDealer ? `${formattedScore(payment.childPayment)}オール` : `子 ${formattedScore(payment.childPayment)}点 / 親 ${formattedScore(payment.dealerPayment)}点`}
                       </span>
                     )}
