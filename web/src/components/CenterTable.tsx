@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ManualCorrection, RoundEvent, RoundState } from '../types/mahjong';
+import type { ManualCorrection, RoundEvent, RoundPlayer, RoundState } from '../types/mahjong';
 import { getCurrentSeatLabel } from '../utils/mahjongEngine';
 import { rollDice } from '../utils/dice';
 import { centerSeat } from '../utils/centerSeats';
@@ -8,6 +8,7 @@ import DiceDialog from './DiceDialog';
 
 interface Props {
   state: RoundState;
+  rankedPlayers: RoundPlayer[];
   winEvents: RoundEvent[];
   busy: boolean;
   locked: boolean;
@@ -19,7 +20,7 @@ interface Props {
   onSettings: () => void;
 }
 
-export default function CenterTable({ state, winEvents, busy, locked, correctionLocked, onWin, onRiichi, onCorrection, onDraw, onSettings }: Props) {
+export default function CenterTable({ state, rankedPlayers, winEvents, busy, locked, correctionLocked, onWin, onRiichi, onCorrection, onDraw, onSettings }: Props) {
   const [dice, setDice] = useState<[number, number] | null>(null);
   const [pendingDice, setPendingDice] = useState<[number, number] | null>(null);
   const [error, setError] = useState('');
@@ -159,6 +160,9 @@ export default function CenterTable({ state, winEvents, busy, locked, correction
       {state.players.map((player, index) => {
         const declared = state.declaredRiichiPlayerIds?.includes(player.id) ?? false;
         const dealer = index === state.dealerIndex;
+        const rank = rankedPlayers.findIndex((candidate) => candidate.id === player.id);
+        const topDifference = rankedPlayers[0].score - player.score;
+        const nextDifference = rank > 0 ? rankedPlayers[rank - 1].score - player.score : undefined;
         const { position, rotation } = centerSeat(state.playerCount, index);
         return (
           <div className={`center-seat center-seat-${position}`} key={player.id}>
@@ -167,6 +171,10 @@ export default function CenterTable({ state, winEvents, busy, locked, correction
                 <button type="button" className="center-player-name" disabled={busy || locked} onClick={() => onWin(player.id, rotation)}>{player.name}</button>
               </div>
               <div className="center-score">{player.score.toLocaleString('ja-JP')}</div>
+              <p className="center-score-differences">
+                トップ差 {topDifference.toLocaleString('ja-JP')}
+                {nextDifference !== undefined && <>　次位差 {nextDifference.toLocaleString('ja-JP')}</>}
+              </p>
               <div className="center-player-actions">
                 <button type="button" disabled={busy || locked} aria-pressed={declared} onClick={() => void declare(player.id, declared)}>{declared ? 'リーチ取消' : 'リーチ'}</button>
                 <button type="button" disabled={busy || locked} onClick={() => onWin(player.id, rotation)}>和了</button>

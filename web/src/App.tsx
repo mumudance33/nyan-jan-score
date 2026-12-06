@@ -55,7 +55,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
-  const [centerMode, setCenterMode] = useState(false);
+  const [centerMode, setCenterMode] = useState(true);
   const [updating, setUpdating] = useState(false);
 
   const refreshMatches = useCallback(async () => {
@@ -113,6 +113,7 @@ export default function App() {
       setCurrentMatchId(saved.id);
       setCurrentHalfGameId(halfGameId);
       setCurrentEvents(events);
+      setCenterMode(true);
       setPage('TABLE');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '対局を開けませんでした。');
@@ -181,6 +182,7 @@ export default function App() {
       await db.createMatch(match);
       await refreshMatches();
       setPendingSetup(null);
+      setCenterMode(true);
       setPage('TABLE');
       setCurrentMatchId(matchId);
       setCurrentHalfGameId(halfGameId);

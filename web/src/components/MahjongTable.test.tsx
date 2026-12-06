@@ -40,9 +40,9 @@ async function click(element: HTMLElement) {
   await act(async () => { element.click(); });
 }
 
-async function renderTable(events: RoundEvent[] = []) {
+async function renderTable(events: RoundEvent[] = [], tableMatch: Match = match) {
   await act(async () => {
-    root.render(<MahjongTable match={match} halfGameId="h" events={events} onBack={() => {}}
+    root.render(<MahjongTable match={tableMatch} halfGameId="h" events={events} onBack={() => {}}
       onAction={onAction} onCorrection={onCorrection} onRiichi={async () => {}}
       centerMode onCenterModeChange={() => {}} onUndo={async () => {}} onResume={async () => {}}
       onSettle={async () => {}} busy={false} />);
@@ -67,6 +67,47 @@ afterEach(async () => {
 });
 
 describe('卓中央の局入力', () => {
+  it('各席にトップとの差と次位との差を表示し、同点時は親からの席順を使う', async () => {
+    const scores = [30_000, 20_000, 30_000, 25_000];
+    const scored: Match = {
+      ...match,
+      halfGames: [{ ...match.halfGames[0], state: {
+        ...state, dealerIndex: 2, players: players.map((player, index) => ({ ...player, score: scores[index] })),
+      } }],
+    };
+    await renderTable([], scored);
+    const differences = [...container.querySelectorAll('.center-score-differences')].map((element) => element.textContent);
+    expect(differences).toEqual([
+      'トップ差 0　次位差 0',
+      'トップ差 10,000　次位差 5,000',
+      'トップ差 0',
+      'トップ差 5,000　次位差 5,000',
+    ]);
+    scored.halfGames[0].state = {
+      ...scored.halfGames[0].state,
+      players: scored.halfGames[0].state.players.map((player) => player.id === 'B' ? { ...player, score: 35_000 } : player),
+    };
+    await renderTable([], { ...scored, halfGames: [...scored.halfGames] });
+    expect(container.querySelector('.center-seat-right .center-score-differences')?.textContent).toBe('トップ差 0');
+    expect(container.querySelector('.center-seat-top .center-score-differences')?.textContent).toBe('トップ差 5,000　次位差 5,000');
+  });
+
+  it('3人麻雀でも各席の点差を表示する', async () => {
+    const threePlayers = players.slice(0, 3).map((player, index) => ({ ...player, score: [35_000, 30_000, 40_000][index] }));
+    const threePlayerMatch: Match = {
+      ...match,
+      rules: getDefaultRules(3),
+      players: threePlayers,
+      halfGames: [{ ...match.halfGames[0], state: { ...state, playerCount: 3, players: threePlayers } }],
+    };
+    await renderTable([], threePlayerMatch);
+    expect([...container.querySelectorAll('.center-score-differences')].map((element) => element.textContent)).toEqual([
+      'トップ差 5,000　次位差 5,000',
+      'トップ差 10,000　次位差 5,000',
+      'トップ差 0',
+    ]);
+  });
+
   it('左端の履歴に現在の半荘の有効なアガリと点数変動だけを新しい順に表示する', async () => {
     const metadata = { id: 'win1', matchId: 'm', halfGameId: 'h', occurredAt: '2026-01-01T00:00:00Z' };
     const action: RoundAction = {

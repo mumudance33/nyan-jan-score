@@ -373,7 +373,7 @@ export default function MahjongTable({
 
   return (
     <main className={centerMode && !centerSettings ? 'center-main' : 'mx-auto min-h-screen max-w-7xl px-3 py-4 sm:px-6 sm:py-7'}>
-      {centerMode && !centerSettings && <CenterTable state={state} winEvents={centerWinHistory} busy={busy} locked={roundIsLocked} correctionLocked={correctionIsLocked}
+      {centerMode && !centerSettings && <CenterTable state={state} rankedPlayers={rankedPlayers} winEvents={centerWinHistory} busy={busy} locked={roundIsLocked} correctionLocked={correctionIsLocked}
         onWin={openCenterWin} onRiichi={onRiichi} onCorrection={onCorrection} onDraw={() => openDialog('DRAW')} onSettings={() => setCenterSettings(true)} />}
       <div hidden={centerMode && !centerSettings}>
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
