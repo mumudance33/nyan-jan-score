@@ -1,0 +1,35 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# 秘密情報・ローカル環境設定
+.env
+.env.*
+!.env.example
+secrets.properties
+keystore.properties
+credentials*.json
+service-account*.json
+
+# 署名鍵・証明書・秘密鍵
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+
+# 必要な場合だけ有効化
+# google-services.json

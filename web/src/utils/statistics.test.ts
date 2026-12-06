@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+import { getDefaultRules } from '../constants/rules';
+import type { HalfGame, Match, RoundEvent, RoundState } from '../types/mahjong';
+import { applyRoundAction, calculateWinPayment } from './mahjongEngine';
+import { calculateSettlement } from './settlement';
+import { calculatePlayerStatistics } from './statistics';
+
+describe('個人戦績', () => {
+  it('精算済み局だけを集計し、アガリ点に本場・供託を含めてリーチ支出を除外する', () => {
+    const rules = getDefaultRules(4);
+    const initial: RoundState = {
+      playerCount: 4,
+      players: [
+        { id: 'a', name: '=Alice', score: 25_000 },
+        { id: 'b', name: 'Bob', score: 25_000 },
+        { id: 'c', name: 'Carol', score: 25_000 },
+        { id: 'd', name: 'Dave', score: 25_000 },
+      ],
+      dealerIndex: 0,
+      roundWind: 0,
+      roundNumber: 1,
+      honba: 1,
+      kyotaku: 2,
+      ended: false,
+    };
+    const action = {
+      type: 'WIN' as const,
+      method: 'RON' as const,
+      winners: [{ playerId: 'b', value: { kind: 'HAN_FU' as const, han: 1, fu: 30 } }],
+      loserId: 'c',
+      riichiPlayerIds: ['a'],
+    };
+    const transition = applyRoundAction(initial, rules, action, {
+      id: 'win-event',
+      matchId: 'stats-match',
+      halfGameId: 'stats-half',
+      occurredAt: '2026-01-01T00:01:00.000Z',
+    });
+    const manual: RoundEvent = {
+      id: 'manual-event',
+      matchId: 'stats-match',
+      halfGameId: 'stats-half',
+      occurredAt: '2026-01-01T00:02:00.000Z',
+      type: 'MANUAL_CORRECTION',
+      before: transition.state,
+      after: transition.state,
+      scoreDeltas: {},
+      honbaDelta: 0,
+      kyotakuDelta: 0,
+      description: '補正',
+    };
+    const halfGame: HalfGame = {
+      id: 'stats-half',
+      number: 1,
+      startedAt: '2026-01-01T00:00:00.000Z',
+      status: 'SETTLED',
+      state: transition.state,
+      settlement: calculateSettlement(transition.state, rules),
+    };
+    const match: Match = {
+      id: 'stats-match',
+      title: 'Stats',
+      status: 'FINISHED',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:02:00.000Z',
+      rules,
+      players: initial.players.map(({ id, name }) => ({ id, name })),
+      halfGames: [halfGame],
+    };
+
+    const stats = calculatePlayerStatistics([match], new Map([[halfGame.id, [transition.event, manual]]]));
+    const winner = stats.find((player) => player.playerId === 'b')!;
+    const alice = stats.find((player) => player.playerId === 'a')!;
+    const loser = stats.find((player) => player.playerId === 'c')!;
+    const expectedAgari = calculateWinPayment(action.winners[0].value, 'RON', false).ron + 300 + 3_000;
+
+    expect(winner).toMatchObject({ games: 1, rounds: 1, rateRounds: 1, wins: 1, averageAgariPoints: expectedAgari });
+    expect(alice.riichis).toBe(1);
+    expect(loser.dealIns).toBe(1);
+    expect(stats.every((player) => player.rounds === 1)).toBe(true);
+
+    const secondMatch: Match = {
+      ...match,
+      id: 'stats-match-2',
+      title: 'Stats 2',
+      halfGames: [{ ...halfGame, id: 'stats-half-2', number: 1 }],
+    };
+    const acrossMatches = calculatePlayerStatistics(
+      [match, secondMatch],
+      new Map([
+        [halfGame.id, [transition.event, manual]],
+        ['stats-half-2', [transition.event, manual]],
+      ]),
+      [{ id: 'b', name: 'Updated Bob' }],
+    );
+    expect(acrossMatches.find((player) => player.playerId === 'b'))
+      .toMatchObject({ name: 'Updated Bob', games: 2, wins: 2 });
+  });
+
+  it('古いアガリイベントに点数情報がなければ平均アガリ点を記録不足とする', () => {
+    const rules = getDefaultRules(4);
+    const state: RoundState = {
+      playerCount: 4,
+      players: ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, score: 25_000 })),
+      dealerIndex: 0,
+      roundWind: 0,
+      roundNumber: 1,
+      honba: 0,
+      kyotaku: 0,
+      ended: false,
+    };
+    const event: RoundEvent = {
+      id: 'legacy-win',
+      matchId: 'legacy-match',
+      halfGameId: 'legacy-half',
+      occurredAt: '2026-01-01T00:00:00.000Z',
+      type: 'WIN',
+      before: state,
+      after: state,
+      scoreDeltas: {},
+      honbaDelta: 0,
+      kyotakuDelta: 0,
+      description: '旧アガリ記録',
+    };
+    const halfGame: HalfGame = {
+      id: 'legacy-half',
+      number: 1,
+      startedAt: event.occurredAt,
+      status: 'SETTLED',
+      state,
+      settlement: calculateSettlement(state, rules),
+    };
+    const match: Match = {
+      id: 'legacy-match',
+      title: 'Legacy',
+      status: 'FINISHED',
+      createdAt: event.occurredAt,
+      updatedAt: event.occurredAt,
+      rules,
+      players: state.players.map(({ id, name }) => ({ id, name })),
+      halfGames: [halfGame],
+    };
+    const stats = calculatePlayerStatistics([match], new Map([[halfGame.id, [event]]]));
+    expect(stats.every((player) => !player.agariDataComplete && player.rounds === 1 && player.rateRounds === 0)).toBe(true);
+  });
+});

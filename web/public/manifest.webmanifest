@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "にゃん雀スコア",
+  "short_name": "にゃん雀スコア",
+  "description": "実卓の麻雀を手入力で記録する、端末内保存対応の点数管理アプリ",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#f3f7f4",
+  "theme_color": "#163b32",
+  "icons": [
+    {
+      "src": "./nyan-jan-score.jpg",
+      "sizes": "1024x1024",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "./apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
