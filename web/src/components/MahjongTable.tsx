@@ -347,7 +347,7 @@ export default function MahjongTable({
         })}
       </section>
 
-      <section className="mt-4 grid gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:grid-cols-2">
+      <section className="mt-4 grid gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
         <div>
           <h2 className="font-bold text-slate-900">親・局・本場・供託の補正</h2>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -372,18 +372,18 @@ export default function MahjongTable({
             ))}
           </div>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('WIN', 'RON')} className={`${submitButtonClass} min-h-16 min-w-24 text-xl`}>ロン</button>
-          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('WIN', 'TSUMO')} className={`${submitButtonClass} min-h-16 min-w-24 text-xl`}>ツモ</button>
-          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('DRAW')} className={`${secondaryButtonClass} min-h-16 min-w-24 text-xl`}>流局</button>
-          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('ABORTIVE_DRAW')} className={secondaryButtonClass}>途中流局</button>
-          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('CHONBO')} className={secondaryButtonClass}>チョンボ</button>
+        <div className="grid grid-cols-3 auto-rows-[44px] gap-2 sm:grid-cols-5">
+          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('WIN', 'RON')} className={`${submitButtonClass} row-span-2 px-2 text-xl`}>ロン</button>
+          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('WIN', 'TSUMO')} className={`${submitButtonClass} row-span-2 px-2 text-xl`}>ツモ</button>
+          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('DRAW')} className={`${secondaryButtonClass} row-span-2 px-2 text-xl`}>流局</button>
+          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('ABORTIVE_DRAW')} className={`${secondaryButtonClass} min-h-0 px-2`}>途中流局</button>
+          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('CHONBO')} className={`${secondaryButtonClass} min-h-0 px-2`}>チョンボ</button>
           <button type="button" disabled={correctionIsLocked || busy} onClick={() => {
             setSettlementKyotaku(state.kyotaku);
             setShowSettlement(true);
-          }} className="min-h-12 rounded-xl border border-emerald-700 px-5 font-bold text-emerald-800">精算する</button>
+          }} className="rounded-xl border border-emerald-700 px-2 font-bold text-emerald-800 disabled:opacity-50">精算する</button>
           <button type="button" disabled={!latestProgressEvent || busy || match.status !== 'IN_PROGRESS' || halfGame.status !== 'IN_PROGRESS'}
-            onClick={() => void handleTableOperation(onUndo)} className="min-h-12 rounded-xl border border-amber-400 bg-amber-50 px-5 font-bold text-amber-900 disabled:opacity-40">
+            onClick={() => void handleTableOperation(onUndo)} className="rounded-xl border border-amber-400 bg-amber-50 px-2 font-bold text-amber-900 disabled:opacity-40">
             1手戻す
           </button>
         </div>
