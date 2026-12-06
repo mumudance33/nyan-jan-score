@@ -4,8 +4,10 @@ import type { RoundAction, RoundPlayer, RoundState, WinHandValue } from '../type
 import {
   applyManualCorrection,
   applyRoundAction,
+  cancelRiichi,
   calculateWinPayment,
   calculateRuleWinPayment,
+  declareRiichi,
   getCurrentSeat,
   getCurrentSeatLabel,
   undoRoundProgress,
@@ -80,6 +82,31 @@ describe('点数計算', () => {
 });
 
 describe('局進行', () => {
+  it('リーチの即時支払い・取消・局確定・取り戻しで点棒を二重計上しない', () => {
+    const rules = getDefaultRules(4);
+    const meta = { id: 'riichi', matchId: 'm', halfGameId: 'h' };
+    const declared = declareRiichi(state(), rules, 'b', meta);
+    expect(declared.state.players[1].score).toBe(24_000);
+    expect(declared.state).toMatchObject({ kyotaku: 1, declaredRiichiPlayerIds: ['b'] });
+    expect(declared.event.after).toEqual(declared.state);
+    expect(() => declareRiichi(declared.state, rules, 'b', meta)).toThrow('リーチ済み');
+    expect(() => declareRiichi(state({ players: players.map((player) => player.id === 'b' ? { ...player, score: 900 } : player) }), rules, 'b', meta)).toThrow('1,000点');
+    const canceled = cancelRiichi(declared.state, rules, 'b', meta);
+    expect(canceled.state.players[1].score).toBe(25_000);
+    expect(canceled.state).toMatchObject({ kyotaku: 0, declaredRiichiPlayerIds: [] });
+    const action: RoundAction = { type: 'WIN', method: 'RON', winners: [{ playerId: 'b', value: simpleHand }], loserId: 'c' };
+    expect(() => applyRoundAction(declared.state, rules, { ...action, riichiPlayerIds: ['b'] }, meta)).toThrow('リーチ済み');
+    const result = applyRoundAction(declared.state, rules, action, { ...meta, id: 'win' });
+    expect(result.state.players[1].score).toBe(26_000);
+    expect(result.state.kyotaku).toBe(0);
+    expect(result.state.declaredRiichiPlayerIds).toBeUndefined();
+    const undone = undoRoundProgress(result.state, result.event, [], { ...meta, id: 'undo' });
+    expect(undone.state).toEqual(declared.state);
+    const draw = applyRoundAction(declared.state, rules, { type: 'DRAW', tenpaiPlayerIds: [] }, meta);
+    expect(draw.state.kyotaku).toBe(1);
+    expect(draw.state.declaredRiichiPlayerIds).toBeUndefined();
+  });
+
   it('親と局を独立して修正し、履歴と次の局進行に反映する', () => {
     const input = state({ honba: 2, kyotaku: 1 });
     const corrected = applyManualCorrection(input, { dealerIndex: 2, roundWind: 1, roundNumber: 3 }, {

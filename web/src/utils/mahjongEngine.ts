@@ -51,6 +51,10 @@ function assertState(state: RoundState, rules: GameRules): void {
   if (new Set(state.players.map((player) => player.id)).size !== state.players.length) {
     throw new Error('Player IDs must be unique.');
   }
+  const declared = state.declaredRiichiPlayerIds ?? [];
+  if (new Set(declared).size !== declared.length || declared.some((id) => !state.players.some((player) => player.id === id))) {
+    throw new Error('リーチ宣言の状態が正しくありません。');
+  }
   for (const player of state.players) {
     if (!Number.isSafeInteger(player.score)) throw new Error(`Invalid score for ${player.name}.`);
   }
@@ -361,6 +365,10 @@ export function applyRoundAction(
   const before = structuredClone(input);
   const state = structuredClone(input);
   let recordedAction: RoundAction = action;
+  if ((action.type === 'WIN' || action.type === 'DRAW')
+    && action.riichiPlayerIds?.some((id) => state.declaredRiichiPlayerIds?.includes(id))) {
+    throw new Error('リーチ済みのプレイヤーを再度選択することはできません。');
+  }
 
   if (action.type === 'WIN') {
     if (state.playerCount === 4 && action.method === 'RON' && action.winners.length === 3) {
@@ -402,6 +410,7 @@ export function applyRoundAction(
     }
   }
 
+  delete state.declaredRiichiPlayerIds;
   for (const player of state.players) {
     if (!Number.isSafeInteger(player.score) || player.score % 100 !== 0) {
       throw new Error('Round result produced an invalid score.');
@@ -426,6 +435,41 @@ export function applyRoundAction(
     description: describeAction(recordedAction),
   };
   return { state, event };
+}
+
+export function declareRiichi(
+  input: RoundState,
+  rules: GameRules,
+  playerId: string,
+  metadata: { id: string; matchId: string; halfGameId: string; occurredAt?: string },
+): RoundTransition {
+  assertState(input, rules);
+  const player = input.players.find((candidate) => candidate.id === playerId);
+  if (!player) throw new Error('プレイヤーが見つかりません。');
+  if (input.declaredRiichiPlayerIds?.includes(playerId)) throw new Error('このプレイヤーはリーチ済みです。');
+  if (player.score < 1000) throw new Error('リーチには1,000点以上の持ち点が必要です。');
+  const transition = applyManualCorrection(input, { scores: { [playerId]: -1000 }, kyotaku: 1 }, metadata);
+  transition.state.declaredRiichiPlayerIds = [...(input.declaredRiichiPlayerIds ?? []), playerId];
+  transition.event.after = structuredClone(transition.state);
+  transition.event.description = `${player.name}がリーチ`;
+  return transition;
+}
+
+export function cancelRiichi(
+  input: RoundState,
+  rules: GameRules,
+  playerId: string,
+  metadata: { id: string; matchId: string; halfGameId: string; occurredAt?: string },
+): RoundTransition {
+  assertState(input, rules);
+  const player = input.players.find((candidate) => candidate.id === playerId);
+  if (!player || !input.declaredRiichiPlayerIds?.includes(playerId)) throw new Error('リーチ宣言が見つかりません。');
+  if (input.kyotaku < 1) throw new Error('供託が不足しているためリーチを取り消せません。');
+  const transition = applyManualCorrection(input, { scores: { [playerId]: 1000 }, kyotaku: -1 }, metadata);
+  transition.state.declaredRiichiPlayerIds = input.declaredRiichiPlayerIds.filter((id) => id !== playerId);
+  transition.event.after = structuredClone(transition.state);
+  transition.event.description = `${player.name}のリーチを取り消し`;
+  return transition;
 }
 
 export function applyManualCorrection(
@@ -526,6 +570,10 @@ export function undoRoundProgress(
     throw new Error('Only a round progression event can be undone.');
   }
   if (laterEvents.some((event) => event.undoOf === target.id)) throw new Error('This event was already undone.');
+  if ((current.declaredRiichiPlayerIds?.length ?? 0) > 0 && laterEvents.some((event) => event.type === 'MANUAL_CORRECTION'
+    && (event.before.declaredRiichiPlayerIds?.length ?? 0) !== (event.after.declaredRiichiPlayerIds?.length ?? 0))) {
+    throw new Error('次の局でリーチ宣言済みのため、前の局を戻せません。');
+  }
   const undoneIds = new Set(laterEvents.flatMap((event) => event.undoOf ? [event.undoOf] : []));
   const activeLaterProgress = laterEvents.some((event) => (
     event.id !== target.id

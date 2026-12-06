@@ -8,6 +8,8 @@ import type { ManualCorrection, Match, RoundAction, RoundEvent, RoundState, Sett
 import {
   applyManualCorrection,
   applyRoundAction,
+  cancelRiichi,
+  declareRiichi,
   resumeRoundAfterCancelledSettlement,
   undoRoundProgress,
 } from './utils/mahjongEngine';
@@ -52,6 +54,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+  const [centerMode, setCenterMode] = useState(false);
 
   const refreshMatches = useCallback(async () => {
     const [allMatches, active, savedSetup, roster] = await Promise.all([
@@ -296,6 +299,22 @@ export default function App() {
     setCurrentEvents(await db.getMatchEvents(saved.id, currentHalfGameId));
   }
 
+  async function commitRiichi(playerId: string, cancel: boolean) {
+    if (!currentMatch) throw new Error('対局が読み込まれていません。');
+    const saved = await db.getMatch(currentMatch.id);
+    const half = saved?.halfGames.find((candidate) => candidate.id === currentHalfGameId);
+    if (!saved || saved.status !== 'IN_PROGRESS' || !half || half.status !== 'IN_PROGRESS') {
+      throw new Error('進行中の半荘が見つかりません。');
+    }
+    const events = await db.getMatchEvents(saved.id, currentHalfGameId);
+    const transition = (cancel ? cancelRiichi : declareRiichi)(half.state, saved.rules, playerId, {
+      id: makeId(), matchId: saved.id, halfGameId: currentHalfGameId, occurredAt: eventTime(events),
+    });
+    await db.commitRound(saved.id, currentHalfGameId, transition.state, transition.event, transition.event.occurredAt);
+    await refreshMatches();
+    setCurrentEvents(await db.getMatchEvents(saved.id, currentHalfGameId));
+  }
+
   async function undoLatestProgress() {
     if (!currentMatch) throw new Error('対局が読み込まれていません。');
     const saved = await db.getMatch(currentMatch.id);
@@ -432,6 +451,9 @@ export default function App() {
           onBack={() => { setPage('HOME'); setError(''); setStatus(''); void refreshMatches(); }}
           onAction={(action) => guardedOperation(() => commitAction(action))}
           onCorrection={(correction) => guardedOperation(() => commitCorrection(correction))}
+          onRiichi={(playerId, cancel) => guardedOperation(() => commitRiichi(playerId, cancel))}
+          centerMode={centerMode}
+          onCenterModeChange={setCenterMode}
           onUndo={() => guardedOperation(undoLatestProgress)}
           onResume={() => guardedOperation(resumeRound)}
           onSettle={(kyotaku) => guardedOperation(() => settleCurrentHalfGame(kyotaku))}

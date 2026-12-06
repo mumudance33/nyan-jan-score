@@ -3,7 +3,7 @@ import Dexie from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getDefaultRules } from '../constants/rules';
 import type { Match, RoundPlayer, RoundState } from '../types/mahjong';
-import { applyRoundAction } from '../utils/mahjongEngine';
+import { applyRoundAction, declareRiichi } from '../utils/mahjongEngine';
 import { MahjongDatabase } from './mahjongDb';
 
 describe('端末内保存', () => {
@@ -25,6 +25,35 @@ describe('端末内保存', () => {
     await reopened.saveLocalMemo('');
     expect(await reopened.loadLocalMemo()).toBe('');
     reopened.close();
+  });
+
+  it('リーチ宣言の途中状態とイベントは対局共有・バックアップで復元される', async () => {
+    const database = new MahjongDatabase(name);
+    const rules = getDefaultRules(4);
+    const players = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id }));
+    const now = '2026-01-01T00:00:00.000Z';
+    const state: RoundState = {
+      playerCount: 4, players: players.map((player) => ({ ...player, score: rules.initialPoints })),
+      dealerIndex: 0, roundWind: 0, roundNumber: 1, honba: 0, kyotaku: 0, ended: false,
+    };
+    const match: Match = {
+      id: 'riichi-match', title: 'test', status: 'IN_PROGRESS', createdAt: now, updatedAt: now, rules, players,
+      halfGames: [{ id: 'half', number: 1, startedAt: now, status: 'IN_PROGRESS', state }],
+    };
+    await database.createMatch(match);
+    const declared = declareRiichi(state, rules, 'b', { id: 'r', matchId: match.id, halfGameId: 'half', occurredAt: now });
+    await database.commitRound(match.id, 'half', declared.state, declared.event);
+    const backup = await database.exportBackup();
+    const share = await database.exportMatch(match.id);
+    await database.importMatch(share);
+    expect((await database.getMatch(match.id))?.halfGames[0].state).toEqual(declared.state);
+    expect(await database.getMatchEvents(match.id)).toEqual([declared.event]);
+    await database.importBackup(backup);
+    expect((await database.getMatch(match.id))?.halfGames[0].state).toEqual(declared.state);
+    const invalid = structuredClone(backup);
+    invalid.matches[0].halfGames[0].state.declaredRiichiPlayerIds = ['missing'];
+    await expect(database.importBackup(invalid)).rejects.toThrow('不正な半荘データ');
+    database.close();
   });
 
   it('v1の設定データを残したまま対局用スキーマへ更新する', async () => {

@@ -1,11 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import { getDefaultRules } from '../constants/rules';
 import type { HalfGame, Match, RoundEvent, RoundState } from '../types/mahjong';
-import { applyRoundAction, calculateWinPayment } from './mahjongEngine';
+import { applyRoundAction, calculateWinPayment, declareRiichi } from './mahjongEngine';
 import { calculateSettlement } from './settlement';
 import { calculatePlayerStatistics } from './statistics';
 
 describe('個人戦績', () => {
+  it('事前リーチを集計し、支払い済みのリーチ料をアガリ点から二重に差し引かない', () => {
+    const rules = getDefaultRules(3);
+    const state: RoundState = {
+      playerCount: 3, players: ['a', 'b', 'c'].map((id) => ({ id, name: id, score: 35000 })),
+      dealerIndex: 0, roundWind: 0, roundNumber: 1, honba: 0, kyotaku: 0, ended: false,
+    };
+    const meta = { id: 'r', matchId: 'm', halfGameId: 'h' };
+    const declared = declareRiichi(state, rules, 'b', meta);
+    const win = applyRoundAction(declared.state, rules, {
+      type: 'WIN', method: 'TSUMO', winners: [{ playerId: 'b', value: { kind: 'HAN_FU', han: 1, fu: 30 } }],
+    }, { ...meta, id: 'w' });
+    const half: HalfGame = {
+      id: 'h', number: 1, startedAt: win.event.occurredAt, status: 'SETTLED',
+      state: win.state, settlement: calculateSettlement(win.state, rules),
+    };
+    const match: Match = {
+      id: 'm', title: 'test', status: 'FINISHED', createdAt: '', updatedAt: '', rules,
+      players: state.players.map(({ id, name }) => ({ id, name })), halfGames: [half],
+    };
+    const stats = calculatePlayerStatistics([match], new Map([['h', [declared.event, win.event]]]));
+    expect(stats.find((player) => player.playerId === 'b')).toMatchObject({ riichis: 1, wins: 1, averageAgariPoints: 1800 });
+  });
+
   it('交代時は各半荘の参加者だけを集計する', () => {
     const rules = getDefaultRules(4);
     const members = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, name: id }));

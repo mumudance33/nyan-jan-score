@@ -42,8 +42,9 @@ export function historyDetails(event: RoundEvent): { title: string; details: str
     });
     details.push(`アガリ：${wins.join('、')}（点数変動）`);
     if (action.method === 'RON' && action.loserId) details.push(`放銃：${playerName(event, action.loserId)}`);
-    if (action.riichiPlayerIds?.length) {
-      details.push(`この局のリーチ：${action.riichiPlayerIds.map((id) => playerName(event, id)).join('、')}`);
+    const riichiIds = [...(before.declaredRiichiPlayerIds ?? []), ...(action.riichiPlayerIds ?? [])];
+    if (riichiIds.length) {
+      details.push(`この局のリーチ：${riichiIds.map((id) => playerName(event, id)).join('、')}`);
     }
     const total = before.kyotaku + (action.riichiPlayerIds?.length ?? 0);
     details.push(`供託：入力前 ${before.kyotaku}本 → アガリ時 ${total}本 → 結果 ${event.after.kyotaku}本`);

@@ -3,6 +3,7 @@ import type { ManualCorrection, Match, RoundAction, RoundEvent, RoundState, WinH
 import { getCurrentSeatLabel, calculateRuleWinPayment } from '../utils/mahjongEngine';
 import { COMMON_FU_VALUES, OTHER_FU_VALUES, LIMITS, handOptions } from '../utils/winOptions';
 import { filterHistory, historyDetails, type HistoryFilter } from '../utils/roundHistory';
+import CenterTable from './CenterTable';
 
 interface MahjongTableProps {
   match: Match;
@@ -11,21 +12,25 @@ interface MahjongTableProps {
   onBack: () => void;
   onAction: (action: RoundAction) => Promise<void>;
   onCorrection: (correction: ManualCorrection) => Promise<void>;
+  onRiichi: (playerId: string, cancel: boolean) => Promise<void>;
+  centerMode: boolean;
+  onCenterModeChange: (center: boolean) => void;
   onUndo: () => Promise<void>;
   onResume: () => Promise<void>;
   onSettle: (remainingKyotaku: number) => Promise<void>;
   busy: boolean;
 }
 
-type DialogMode = 'WIN' | 'DRAW' | 'ABORTIVE_DRAW' | 'CHONBO' | null;
+type DialogMode = 'WIN' | 'WIN_METHOD' | 'DRAW' | 'ABORTIVE_DRAW' | 'CHONBO' | null;
 type ActionStep = 'DETAILS' | 'RIICHI';
 
 const WINDS = ['東', '南', '西', '北'];
-function Modal({ title, children, onClose, winLayout = false }: { title: string; children: ReactNode; onClose: () => void; winLayout?: boolean }) {
+function Modal({ title, children, onClose, winLayout = false, rotation = 0 }: { title: string; children: ReactNode; onClose: () => void; winLayout?: boolean; rotation?: number }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-5" role="presentation">
+    <div className={`fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-5 ${rotation ? 'rotated-modal-overlay' : ''}`} role="presentation">
       <section role="dialog" aria-modal="true" aria-label={title}
-        className={`max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-7 ${winLayout ? 'win-dialog' : ''}`}>
+        style={rotation ? { transform: `translate(-50%, -50%) rotate(${rotation}deg)` } : undefined}
+        className={`max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-7 ${winLayout ? 'win-dialog' : ''} ${rotation ? `rotated-modal ${rotation === 180 ? 'rotated-modal-half' : 'rotated-modal-quarter'}` : ''}`}>
         <div className={`mb-5 flex items-center justify-between gap-4 ${winLayout ? 'win-dialog-header' : ''}`}>
           <h2 className="text-2xl font-black text-slate-900">{title}</h2>
           <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold">閉じる</button>
@@ -51,6 +56,9 @@ export default function MahjongTable({
   onBack,
   onAction,
   onCorrection,
+  onRiichi,
+  centerMode,
+  onCenterModeChange,
   onUndo,
   onResume,
   onSettle,
@@ -81,6 +89,9 @@ export default function MahjongTable({
   const [draftWind, setDraftWind] = useState<RoundState['roundWind']>(0);
   const [draftRound, setDraftRound] = useState(1);
   const [positionError, setPositionError] = useState('');
+  const [centerSettings, setCenterSettings] = useState(false);
+  const [centerWinner, setCenterWinner] = useState('');
+  const [dialogRotation, setDialogRotation] = useState(0);
 
   useEffect(() => {
     setHistoryFilter('ALL');
@@ -188,6 +199,16 @@ export default function MahjongTable({
     setAbortiveReason('KYUUSHU_KYUUHAI');
     setDialogError('');
     setActionError('');
+    setCenterWinner('');
+    setDialogRotation(0);
+  }
+
+  function openCenterWin(id: string, angle: number) {
+    openDialog('WIN_METHOD');
+    setCenterWinner(id);
+    setDialogRotation(angle);
+    setWinnerIds([id]);
+    setScoreWinnerId(id);
   }
 
   function closeDialog() {
@@ -225,6 +246,14 @@ export default function MahjongTable({
     if (!selected) return undefined;
     const options = handOptions(method);
     return options.find((option) => `${option.label}` === selected)?.value;
+  }
+
+  function focusWinner(id: string) {
+    setScoreWinnerId(id);
+    if (centerWinner && state) {
+      const index = state.players.findIndex((player) => player.id === id);
+      if (index >= 0) setDialogRotation((state.playerCount === 4 ? [0, 90, 180, 270] : [0, 90, 270])[index]);
+    }
   }
 
   function handleTripleRon(): boolean {
@@ -277,10 +306,17 @@ export default function MahjongTable({
   const secondaryButtonClass = 'min-h-12 rounded-xl border border-slate-300 bg-white px-5 font-bold disabled:opacity-50';
 
   return (
-    <main className="mx-auto min-h-screen max-w-7xl px-3 py-4 sm:px-6 sm:py-7">
+    <main className={centerMode && !centerSettings ? 'center-main' : 'mx-auto min-h-screen max-w-7xl px-3 py-4 sm:px-6 sm:py-7'}>
+      {centerMode && !centerSettings && <CenterTable state={state} busy={busy} locked={roundIsLocked}
+        onWin={openCenterWin} onRiichi={onRiichi} onDraw={() => openDialog('DRAW')} onSettings={() => setCenterSettings(true)} />}
+      <div hidden={centerMode && !centerSettings}>
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button type="button" onClick={onBack} className={secondaryButtonClass}>トップ</button>
+          <button type="button" onClick={() => { onCenterModeChange(!centerMode); setCenterSettings(false); }} className={secondaryButtonClass}>
+            {centerMode ? '通常表示に切り替え' : '卓中央表示に切り替え'}
+          </button>
+          {centerMode && <button type="button" onClick={() => setCenterSettings(false)} className={secondaryButtonClass}>卓中央へ戻る</button>}
           <div>
             <p className="text-xs font-bold tracking-widest text-emerald-700">MAHJONG TABLE</p>
             <h1 className="text-xl font-black text-emerald-950 sm:text-2xl">{match.title} ・ 第{halfGame.number}半荘</h1>
@@ -463,22 +499,37 @@ export default function MahjongTable({
           </ol>}
       </section>
 
+      </div>
+      {dialog === 'WIN_METHOD' && (
+        <Modal title="アガリ方法" onClose={closeDialog} rotation={dialogRotation}>
+          <p className="mb-4 font-bold">{state.players.find((player) => player.id === centerWinner)?.name}のアガリ</p>
+          <div className="grid grid-cols-2 gap-3">
+            {(['RON', 'TSUMO'] as const).map((value) => (
+              <button key={value} type="button" className={submitButtonClass} onClick={() => { setMethod(value); setDialog('WIN'); }}>
+                {value === 'RON' ? 'ロン' : 'ツモ'}
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
       {dialog === 'WIN' && (
-        <Modal title={step === 'DETAILS' ? `${method === 'RON' ? 'ロン' : 'ツモ'}を入力` : 'この局のリーチは？'} onClose={closeDialog} winLayout={step === 'DETAILS'}>
+        <Modal title={step === 'DETAILS' ? `${method === 'RON' ? 'ロン' : 'ツモ'}を入力` : 'この局のリーチは？'} onClose={closeDialog} winLayout={step === 'DETAILS'} rotation={dialogRotation}>
           {step === 'DETAILS' ? (
             <div className="win-details">
               <div className="win-players">
               <fieldset>
-                <legend className="font-bold">アガリ者</legend>
+                <legend className="font-bold">{centerWinner ? `アガリ者：${state.players.find((player) => player.id === centerWinner)?.name}` : 'アガリ者'}</legend>
+                {centerWinner && method === 'RON' && <p className="text-sm text-slate-600">ダブロン・トリロンの場合は他のアガリ者を追加してください。</p>}
                 <div className="win-player-options mt-2 grid gap-2 sm:grid-cols-2">
-                  {state.players.map((player) => (
+                  {state.players.filter((player) => !centerWinner || (method === 'RON' && player.id !== centerWinner)).map((player) => (
                     <label key={player.id} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-3">
                       <input type={method === 'TSUMO' ? 'radio' : 'checkbox'} name="winner"
+                        disabled={Boolean(centerWinner) && (player.id === centerWinner || method === 'TSUMO')}
                         checked={winnerIds.includes(player.id)}
                         onChange={(event) => {
                           const checked = event.target.checked;
                           if (checked && player.id === loserId) setLoserId('');
-                          if (checked) setScoreWinnerId(player.id);
+                          if (checked) focusWinner(player.id);
                           setWinnerIds((current) => method === 'TSUMO'
                             ? checked ? [player.id] : []
                             : setSelectedId(current, player.id, checked));
@@ -509,7 +560,7 @@ export default function MahjongTable({
                 <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="点数を入力するアガリ者">
                   {winnerIds.map((id) => (
                     <button key={id} type="button" aria-pressed={(winnerIds.includes(scoreWinnerId) ? scoreWinnerId : winnerIds[0]) === id}
-                      onClick={() => setScoreWinnerId(id)}
+                      onClick={() => focusWinner(id)}
                       className={`min-h-11 rounded-lg border px-3 font-bold ${(winnerIds.includes(scoreWinnerId) ? scoreWinnerId : winnerIds[0]) === id ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300'}`}>
                       {state.players.find((player) => player.id === id)?.name} {selectedValue(id) ? '✓' : '未選択'}
                     </button>
@@ -625,7 +676,8 @@ export default function MahjongTable({
               <div className="grid gap-2 sm:grid-cols-2">
                 {state.players.map((player) => (
                   <label key={player.id} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-3">
-                    <input type="checkbox" checked={riichiIds.includes(player.id)}
+                    <input type="checkbox" checked={riichiIds.includes(player.id) || Boolean(state.declaredRiichiPlayerIds?.includes(player.id))}
+                      disabled={state.declaredRiichiPlayerIds?.includes(player.id)}
                       onChange={(event) => setRiichiIds((current) => setSelectedId(current, player.id, event.target.checked))} />
                     <span className="font-semibold">{player.name}</span>
                   </label>
@@ -672,7 +724,8 @@ export default function MahjongTable({
               <div className="grid gap-2 sm:grid-cols-2">
                 {state.players.map((player) => (
                   <label key={player.id} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-3">
-                    <input type="checkbox" checked={riichiIds.includes(player.id)}
+                    <input type="checkbox" checked={riichiIds.includes(player.id) || Boolean(state.declaredRiichiPlayerIds?.includes(player.id))}
+                      disabled={state.declaredRiichiPlayerIds?.includes(player.id)}
                       onChange={(event) => setRiichiIds((current) => setSelectedId(current, player.id, event.target.checked))} />
                     <span className="font-semibold">{player.name}</span>
                   </label>

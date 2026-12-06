@@ -160,7 +160,7 @@ export function calculatePlayerStatistics(
             const player = halfGame.state.players.find((candidate) => candidate.id === action.loserId);
             if (player) ensure(player.id, player.name).dealIns += 1;
           }
-          for (const playerId of action.riichiPlayerIds ?? []) {
+          for (const playerId of [...(event.before.declaredRiichiPlayerIds ?? []), ...(action.riichiPlayerIds ?? [])]) {
             const player = halfGame.state.players.find((candidate) => candidate.id === playerId);
             if (player) ensure(player.id, player.name).riichis += 1;
           }
@@ -179,7 +179,12 @@ export function calculatePlayerStatistics(
             stats.agariCount += 1;
           }
         } else if (action.type === 'DRAW') {
-          for (const playerId of action.riichiPlayerIds ?? []) {
+          for (const playerId of [...(event.before.declaredRiichiPlayerIds ?? []), ...(action.riichiPlayerIds ?? [])]) {
+            const player = halfGame.state.players.find((candidate) => candidate.id === playerId);
+            if (player) ensure(player.id, player.name).riichis += 1;
+          }
+        } else if (action.type === 'ABORTIVE_DRAW') {
+          for (const playerId of event.before.declaredRiichiPlayerIds ?? []) {
             const player = halfGame.state.players.find((candidate) => candidate.id === playerId);
             if (player) ensure(player.id, player.name).riichis += 1;
           }

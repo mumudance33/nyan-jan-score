@@ -53,6 +53,7 @@ export interface RoundState {
   roundNumber: number;
   honba: number;
   kyotaku: number;
+  declaredRiichiPlayerIds?: string[];
   ended: boolean;
   endReason?: 'TOBI' | 'AGARI_YAME' | 'TENPAI_YAME' | 'WEST_TARGET' | 'WEST_END' | 'SOUTH_END';
 }

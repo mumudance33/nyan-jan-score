@@ -82,6 +82,12 @@ function isRoundState(value: unknown, match: Match): value is RoundState {
     && Number.isSafeInteger(value.kyotaku)
     && value.kyotaku >= 0
     && typeof value.ended === 'boolean'
+    && (value.declaredRiichiPlayerIds === undefined
+      || (Array.isArray(value.declaredRiichiPlayerIds)
+        && value.declaredRiichiPlayerIds.every((id) => typeof id === 'string'
+          && match.players.some((player) => player.id === id)
+          && (value.players as unknown[]).some((player) => isRecord(player) && player.id === id))
+        && new Set(value.declaredRiichiPlayerIds).size === value.declaredRiichiPlayerIds.length))
     && value.players.every((player) => isRecord(player)
       && typeof player.id === 'string'
       && typeof player.name === 'string'
@@ -335,6 +341,7 @@ function validateBackup(value: unknown): MahjongBackup {
       return {
         ...state,
         players: state.players.map((player) => ({ ...player, id: ids?.get(player.id) ?? player.id })),
+        ...(state.declaredRiichiPlayerIds && { declaredRiichiPlayerIds: state.declaredRiichiPlayerIds.map((id) => ids?.get(id) ?? id) }),
       };
     };
     normalizedMatches = matches.map((match) => {
@@ -493,7 +500,13 @@ export class MahjongDatabase extends Dexie {
           players: match.players.map(rekeyPlayer),
           halfGames: match.halfGames.map((halfGame) => ({
             ...halfGame,
-            state: { ...halfGame.state, players: halfGame.state.players.map(rekeyPlayer) },
+            state: {
+              ...halfGame.state,
+              players: halfGame.state.players.map(rekeyPlayer),
+              ...(halfGame.state.declaredRiichiPlayerIds && {
+                declaredRiichiPlayerIds: halfGame.state.declaredRiichiPlayerIds.map((id) => ids.get(id) ?? id),
+              }),
+            },
             settlement: halfGame.settlement && {
               ...halfGame.settlement,
               results: halfGame.settlement.results.map((result) => ({
@@ -512,6 +525,7 @@ export class MahjongDatabase extends Dexie {
         const rekeyState = (state: RoundState): RoundState => ({
           ...state,
           players: state.players.map((player) => ({ ...player, id: ids.get(player.id) ?? player.id })),
+          ...(state.declaredRiichiPlayerIds && { declaredRiichiPlayerIds: state.declaredRiichiPlayerIds.map((id) => ids.get(id) ?? id) }),
         });
         const action = event.action;
         let rekeyedAction = action;
