@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { HalfGame, Match } from '../types/mahjong';
+import { rollDice } from '../utils/dice';
 import { chooseSeat, initialWindLabel } from '../utils/seatOrder';
+import DiceDialog from './DiceDialog';
 
 interface HalfGameResultsProps {
   match: Match;
@@ -20,6 +22,7 @@ export default function HalfGameResults({ match, halfGame, busy, onNext, onFinis
   const [choosingNext, setChoosingNext] = useState(false);
   const [order, setOrder] = useState(halfGame.state.players.map((player) => player.id));
   const [dealerId, setDealerId] = useState(halfGame.state.players[halfGame.state.dealerIndex]?.id ?? '');
+  const [pendingDice, setPendingDice] = useState<[number, number] | null>(null);
   const [error, setError] = useState('');
 
   if (!result) {
@@ -38,6 +41,22 @@ export default function HalfGameResults({ match, halfGame, busy, onNext, onFinis
   function selectSeat(index: number, playerId: string) {
     const next = chooseSeat(order, index, playerId);
     resetOrder(next);
+  }
+
+  function rollForDealer() {
+    setError('');
+    try {
+      setPendingDice(rollDice());
+    } catch (cause) {
+      setError(cause instanceof Error ? `サイコロを振れませんでした: ${cause.message}` : 'サイコロを振れませんでした。');
+    }
+  }
+
+  function confirmDealerRoll() {
+    if (!pendingDice || order.length === 0) return;
+    const count = pendingDice[0] + pendingDice[1];
+    setDealerId(order[(count - 1) % order.length]);
+    setPendingDice(null);
   }
 
   async function startNext() {
@@ -114,6 +133,11 @@ export default function HalfGameResults({ match, halfGame, busy, onNext, onFinis
                   className="min-h-11 rounded-xl border px-4 font-bold">登録順に戻す</button>
               </div>
               <p className="text-sm text-slate-600">席ごとに名前をタップすると、参加中の人とは席を交換し、待機中の人とは交代します。席風は選んだ起家に合わせて表示します。</p>
+              <div className="space-y-2">
+                <button type="button" disabled={busy || order.length === 0} onClick={rollForDealer}
+                  className="min-h-11 rounded-xl border border-emerald-700 px-4 font-bold text-emerald-800 disabled:opacity-50">🎲 サイコロで起家を決める</button>
+                <p className="text-sm text-slate-600">出目の合計を席1から数え、OKで起家に設定します。</p>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {order.map((playerId, index) => (
                   <fieldset key={index} className="rounded-xl border border-slate-200 p-3">
@@ -152,6 +176,9 @@ export default function HalfGameResults({ match, halfGame, busy, onNext, onFinis
           )}
           {error && !choosingNext && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 font-bold text-red-800">{error}</p>}
         </section>
+      )}
+      {choosingNext && pendingDice && (
+        <DiceDialog result={pendingDice} onConfirm={confirmDealerRoll} onCancel={() => setPendingDice(null)} />
       )}
     </main>
   );
