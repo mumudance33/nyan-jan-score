@@ -83,11 +83,12 @@ button:disabled {
 .center-dealer-slot { justify-self: start; }
 .center-rank-slot { justify-self: end; align-self: stretch; display: grid; grid-template-rows: repeat(2, 1fr); justify-items: center; align-items: center; line-height: 1; }
 .center-initial-dealer, .center-top-badge { border-radius: 0.3rem; padding: 0.1rem 0.2rem; font-size: clamp(0.6rem, min(4cqw, 12cqh), 1.4rem); font-weight: 900; line-height: 1.1; }
-.center-initial-dealer { background: #fbbf24; color: #000; }
+.center-initial-dealer { background: #fbbf24; color: #000; font-size: clamp(0.75rem, min(5.5cqw, 20cqh), 1.8rem); }
 .center-top-badge { background: #15803d; color: #fff; }
-.center-rank { font-size: clamp(0.7rem, min(4.5cqw, 13cqh), 1.5rem); font-weight: bold; color: #fde68a; white-space: nowrap; }
+.center-rank { font-size: clamp(0.8rem, min(5.5cqw, 20cqh), 1.8rem); font-weight: bold; color: #fde68a; white-space: nowrap; }
 .center-score { min-width: 0; font-size: clamp(1rem, min(10cqw, 28cqh), 4rem); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .center-seat-heading { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; width: 100%; font-size: clamp(0.5rem, min(3.8cqw, 14cqh), 1.25rem); line-height: 1.1; }
+.center-seat-right .center-seat-heading, .center-seat-left .center-seat-heading { font-size: clamp(0.5rem, min(4.5cqw, 16cqh), 1.25rem); }
 .center-player-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: bold; }
 .center-score-differences { display: contents; color: #d1d5db; font-variant-numeric: tabular-nums; }
 .center-score-differences span { white-space: nowrap; }
