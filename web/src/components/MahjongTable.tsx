@@ -26,16 +26,18 @@ type DialogMode = 'WIN' | 'WIN_METHOD' | 'DRAW' | 'ABORTIVE_DRAW' | 'CHONBO' | n
 type ActionStep = 'DETAILS' | 'RIICHI' | 'PREVIEW';
 
 const WINDS = ['東', '南', '西', '北'];
-function Modal({ title, children, onClose, winLayout = false, centerHorizontalWin = false, rotation = 0 }: { title: string; children: ReactNode; onClose: () => void; winLayout?: boolean; centerHorizontalWin?: boolean; rotation?: number }) {
+const YAKUMAN_OPTIONS = LIMITS.filter((option) => option.value.limit === 'YAKUMAN');
+const MAIN_LIMIT_OPTIONS = LIMITS.filter((option) => option.value.limit !== 'YAKUMAN' || !option.value.yakumanMultiplier);
+function Modal({ title, children, onClose, winLayout = false, centerWin = false, centerHorizontalWin = false, rotation = 0 }: { title: string; children: ReactNode; onClose: () => void; winLayout?: boolean; centerWin?: boolean; centerHorizontalWin?: boolean; rotation?: number }) {
   return (
     <div className={`fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-5 ${rotation ? 'rotated-modal-overlay' : ''}`} role="presentation">
       <section role="dialog" aria-modal="true" aria-label={title}
         style={rotation ? { transform: `translate(-50%, -50%) rotate(${rotation}deg)` } : undefined}
-        className={`max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-5 text-slate-900 shadow-2xl sm:rounded-3xl sm:p-7 ${winLayout ? 'win-dialog' : ''} ${centerHorizontalWin ? 'win-dialog-center-horizontal' : ''} ${rotation ? `rotated-modal ${rotation === 180 ? 'rotated-modal-half' : 'rotated-modal-quarter'}` : ''}`}>
-        <div className={`mb-5 flex items-center justify-between gap-4 ${winLayout ? 'win-dialog-header' : ''}`}>
+        className={`max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-5 text-slate-900 shadow-2xl sm:rounded-3xl sm:p-7 ${winLayout ? 'win-dialog' : ''} ${centerWin ? 'win-dialog-center' : ''} ${centerHorizontalWin ? 'win-dialog-center-horizontal' : ''} ${rotation ? `rotated-modal ${rotation === 180 ? 'rotated-modal-half' : 'rotated-modal-quarter'}` : ''}`}>
+        {!centerWin && <div className={`mb-5 flex items-center justify-between gap-4 ${winLayout ? 'win-dialog-header' : ''}`}>
           <h2 className="text-2xl font-black text-slate-900">{title}</h2>
           <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold">閉じる</button>
-        </div>
+        </div>}
         {children}
       </section>
     </div>
@@ -74,6 +76,7 @@ export default function MahjongTable({
   const [loserId, setLoserId] = useState('');
   const [winnerValues, setWinnerValues] = useState<Record<string, string>>({});
   const [otherHanByWinner, setOtherHanByWinner] = useState<Record<string, number>>({});
+  const [yakumanOpenByWinner, setYakumanOpenByWinner] = useState<Record<string, boolean>>({});
   const [scoreWinnerId, setScoreWinnerId] = useState('');
   const [riichiIds, setRiichiIds] = useState<string[]>([]);
   const [tenpaiIds, setTenpaiIds] = useState<string[]>([]);
@@ -207,6 +210,7 @@ export default function MahjongTable({
     setLoserId('');
     setWinnerValues({});
     setOtherHanByWinner({});
+    setYakumanOpenByWinner({});
     setScoreWinnerId('');
     setRiichiIds([]);
     setTenpaiIds([]);
@@ -377,6 +381,26 @@ export default function MahjongTable({
 
   const submitButtonClass = 'min-h-12 rounded-xl bg-emerald-700 px-5 font-bold text-white disabled:opacity-50';
   const secondaryButtonClass = 'min-h-12 rounded-xl border border-slate-300 bg-white px-5 font-bold disabled:opacity-50';
+  const inlineWinActions = Boolean(centerWinner) && (dialogRotation === 0 || dialogRotation === 180) && !handleTripleRon() && winnerIds.length > 0;
+  const renderWinActions = () => (
+    <div className="win-actions flex justify-end gap-2">
+      {centerFlow && !handleTripleRon() && <button type="button" onClick={() => setStep('RIICHI')} className={secondaryButtonClass}>リーチ棒修正</button>}
+      <button type="button" onClick={closeDialog} className={secondaryButtonClass}>キャンセル</button>
+      <button type="button" disabled={winnerIds.length === 0 || winnerIds.length > (method === 'RON' && state.playerCount === 4 ? 3 : 2)
+        || (Boolean(centerWinner) && multipleRon && winnerIds.length < 2)
+        || (!handleTripleRon() && winnerIds.some((id) => !selectedValue(id))) || (method === 'RON' && (!loserId || winnerIds.includes(loserId))) || busy}
+        onClick={() => {
+          setDialogError('');
+          if (centerFlow) {
+            showActionPreview(makeWinAction());
+          } else if (handleTripleRon()) {
+            void commitAction(makeWinAction());
+          } else {
+            setStep('RIICHI');
+          }
+        }} className={submitButtonClass}>{!centerFlow && handleTripleRon() ? 'トリロンとして確定' : '次へ'}</button>
+    </div>
+  );
 
   return (
     <main className={centerMode && !centerSettings ? 'center-main' : 'mx-auto min-h-screen max-w-7xl px-3 py-4 sm:px-6 sm:py-7'}>
@@ -586,7 +610,7 @@ export default function MahjongTable({
         </Modal>
       )}
       {dialog === 'WIN' && (
-        <Modal title={step === 'DETAILS' ? `${method === 'RON' ? 'ロン' : 'ツモ'}を入力` : step === 'RIICHI' ? 'この局のリーチは？' : '点数の確認'} onClose={closeDialog} winLayout={step === 'DETAILS'} centerHorizontalWin={Boolean(centerWinner) && (dialogRotation === 0 || dialogRotation === 180)} rotation={dialogRotation}>
+        <Modal title={step === 'DETAILS' ? `${method === 'RON' ? 'ロン' : 'ツモ'}を入力` : step === 'RIICHI' ? 'この局のリーチは？' : '点数の確認'} onClose={closeDialog} winLayout={step === 'DETAILS'} centerWin={step === 'DETAILS' && Boolean(centerWinner)} centerHorizontalWin={Boolean(centerWinner) && (dialogRotation === 0 || dialogRotation === 180)} rotation={dialogRotation}>
           {step === 'DETAILS' ? (
             <div className="win-details">
               <div className="win-players">
@@ -689,7 +713,7 @@ export default function MahjongTable({
                   return option ? (
                     <button type="button" aria-pressed={winnerValues[id] === label}
                       aria-label={`${player.name} ${han}翻${fu}符 ${describePayment(option.value)}`}
-                      onClick={() => { setWinnerValues((current) => ({ ...current, [id]: label })); setOtherHanByWinner((current) => ({ ...current, [id]: 0 })); }}
+                      onClick={() => { setWinnerValues((current) => ({ ...current, [id]: label })); setOtherHanByWinner((current) => ({ ...current, [id]: 0 })); setYakumanOpenByWinner((current) => ({ ...current, [id]: false })); }}
                       className={`min-h-12 w-full rounded-lg border px-1 font-bold ${winnerValues[id] === label ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white'}`}>
                       {describePayment(option.value)}
                     </button>
@@ -742,16 +766,41 @@ export default function MahjongTable({
                         )}
                       </div>
                     )}
-                    <p className="win-limit-title mt-3 font-bold">満貫以上</p>
+                    <div className="win-limit-heading mt-3">
+                      <p className="win-limit-title font-bold">満貫以上</p>
+                      {inlineWinActions && renderWinActions()}
+                    </div>
                     <div className="win-limit-options mt-2 flex flex-wrap gap-2">
-                      {LIMITS.map((option) => (
-                        <button key={option.label} type="button" aria-pressed={winnerValues[id] === option.label}
-                          onClick={() => setWinnerValues((current) => ({ ...current, [id]: option.label }))}
-                          className={`min-h-12 rounded-xl border px-3 font-bold ${option.value.limit === 'MANGAN' || option.value.limit === 'HANEMAN' || option.value.limit === 'BAIMAN' ? 'win-limit-wide' : ''} ${winnerValues[id] === option.label ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white'}`}>
+                      {MAIN_LIMIT_OPTIONS.map((option) => (
+                        <button key={option.label} type="button" aria-pressed={option.label === '役満' ? Boolean(chosen && chosen.kind === 'LIMIT' && chosen.limit === 'YAKUMAN') : winnerValues[id] === option.label}
+                          aria-expanded={option.label === '役満' ? Boolean(yakumanOpenByWinner[id]) : undefined}
+                          onClick={() => {
+                            if (option.label === '役満') {
+                              if (!yakumanOpenByWinner[id]) {
+                                setYakumanOpenByWinner((current) => ({ ...current, [id]: true }));
+                                setWinnerValues((current) => ({ ...current, [id]: '' }));
+                              }
+                            } else {
+                              setYakumanOpenByWinner((current) => ({ ...current, [id]: false }));
+                              setWinnerValues((current) => ({ ...current, [id]: option.label }));
+                            }
+                          }}
+                          className={`min-h-12 rounded-xl border px-3 font-bold ${option.value.limit === 'MANGAN' || option.value.limit === 'HANEMAN' || option.value.limit === 'BAIMAN' ? 'win-limit-wide' : ''} ${(option.label === '役満' ? chosen && chosen.kind === 'LIMIT' && chosen.limit === 'YAKUMAN' : winnerValues[id] === option.label) ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white'}`}>
                           {option.label}
                         </button>
                       ))}
                     </div>
+                    {yakumanOpenByWinner[id] && (
+                      <div className="win-yakuman-options mt-2 flex flex-wrap gap-2" role="group" aria-label="役満の倍率">
+                        {YAKUMAN_OPTIONS.map((option) => (
+                          <button key={option.label} type="button" aria-pressed={winnerValues[id] === option.label}
+                            onClick={() => setWinnerValues((current) => ({ ...current, [id]: option.label }))}
+                            className={`min-h-12 rounded-xl border px-3 font-bold ${winnerValues[id] === option.label ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white'}`}>
+                            {option.label === '役満' ? 'シングル役満' : option.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     {payment && (
                       <span className="win-selected mt-2 block text-sm text-slate-600">
                         選択中：{winnerValues[id]}　{method === 'RON' ? `ロン ${formattedScore(payment.ron)}点` : isDealer ? `${formattedScore(payment.childPayment)}オール` : `子 ${formattedScore(payment.childPayment)}点 / 親 ${formattedScore(payment.dealerPayment)}点`}
@@ -762,23 +811,7 @@ export default function MahjongTable({
               })}
               </div>
               {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-bold text-red-800">{dialogError}</p>}
-              <div className="win-actions flex justify-end gap-2">
-                {centerFlow && !handleTripleRon() && <button type="button" onClick={() => setStep('RIICHI')} className={secondaryButtonClass}>リーチ棒修正</button>}
-                <button type="button" onClick={closeDialog} className={secondaryButtonClass}>キャンセル</button>
-                <button type="button" disabled={winnerIds.length === 0 || winnerIds.length > (method === 'RON' && state.playerCount === 4 ? 3 : 2)
-                  || (Boolean(centerWinner) && multipleRon && winnerIds.length < 2)
-                  || (!handleTripleRon() && winnerIds.some((id) => !selectedValue(id))) || (method === 'RON' && (!loserId || winnerIds.includes(loserId))) || busy}
-                  onClick={() => {
-                    setDialogError('');
-                    if (centerFlow) {
-                      showActionPreview(makeWinAction());
-                    } else if (handleTripleRon()) {
-                      void commitAction(makeWinAction());
-                    } else {
-                      setStep('RIICHI');
-                    }
-                  }} className={submitButtonClass}>{!centerFlow && handleTripleRon() ? 'トリロンとして確定' : '次へ'}</button>
-              </div>
+              {!inlineWinActions && renderWinActions()}
             </div>
           ) : step === 'PREVIEW' ? renderPreview() : (
             <div className="space-y-4">

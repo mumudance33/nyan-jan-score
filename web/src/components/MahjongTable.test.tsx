@@ -144,8 +144,59 @@ describe('卓中央の局入力', () => {
       const dialog = container.querySelector('[role="dialog"]')!;
       expect(dialog.classList.contains('win-dialog-center-horizontal')).toBe(horizontal);
       expect([...dialog.querySelectorAll('.win-limit-wide')].map((element) => element.textContent)).toEqual(['満貫', '跳満', '倍満']);
-      await click(button('閉じる'));
+      expect(dialog.querySelector('.win-dialog-header')).toBeNull();
+      expect(Boolean(dialog.querySelector('.win-limit-heading .win-actions'))).toBe(horizontal);
+      await click(button('キャンセル'));
     }
+  });
+
+  it('正面の点数選択後も操作ボタンを満貫以上の見出しに表示する', async () => {
+    await click(button('A'));
+    await click(button('ツモ'));
+    await click(container.querySelector<HTMLButtonElement>('[aria-label="A 3翻40符 2,600オール"]')!);
+    const heading = container.querySelector('.win-limit-heading')!;
+    expect(heading.textContent).toContain('満貫以上');
+    expect(heading.querySelector('.win-actions')?.textContent).toContain('次へ');
+    expect(button('次へ').disabled).toBe(false);
+    expect(container.textContent).toContain('選択中：40符3翻');
+  });
+
+  it.each([
+    ['シングル役満', '役満', undefined, '+49,300点'],
+    ['ダブル役満', 'ダブル役満', 2, '+97,300点'],
+    ['トリプル役満', 'トリプル役満', 3, '+145,300点'],
+  ] as const)('役満を選択して%sの点数を確認・確定する', async (choice, label, multiplier, expected) => {
+    await click(button('A'));
+    await click(button('ツモ'));
+    expect(container.querySelector('[aria-label="役満の倍率"]')).toBeNull();
+    expect([...container.querySelectorAll('button')].some((item) => item.textContent === 'ダブル役満')).toBe(false);
+    await click(button('役満'));
+    expect(button('次へ').disabled).toBe(true);
+    expect(container.querySelector('[aria-label="役満の倍率"]')?.querySelectorAll('button')).toHaveLength(3);
+    await click(button(choice));
+    expect(container.textContent).toContain(`選択中：${label}`);
+    expect(button('次へ').disabled).toBe(false);
+    await click(button('次へ'));
+    expect(container.querySelector('[aria-label="点数の確認"]')?.textContent).toContain(expected);
+    await click(button('確定して局を進める'));
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'WIN', method: 'TSUMO',
+      winners: [{ playerId: 'A', value: multiplier === undefined
+        ? { kind: 'LIMIT', limit: 'YAKUMAN' }
+        : { kind: 'LIMIT', limit: 'YAKUMAN', yakumanMultiplier: multiplier } }],
+    }));
+  });
+
+  it('役満の倍率選択中に別の点数へ変更できる', async () => {
+    await click(button('A'));
+    await click(button('ツモ'));
+    await click(button('役満'));
+    await click(button('ダブル役満'));
+    await click(button('満貫'));
+    expect(container.querySelector('[aria-label="役満の倍率"]')).toBeNull();
+    expect(container.textContent).toContain('選択中：満貫');
+    await click(button('役満'));
+    expect(button('次へ').disabled).toBe(true);
   });
 
   it('左端の履歴に現在の半荘の有効なアガリと点数変動だけを新しい順に表示する', async () => {
@@ -286,6 +337,29 @@ describe('卓中央の局入力', () => {
       type: 'WIN', loserId: 'A', winners: [
         { playerId: 'B', value: { kind: 'HAN_FU', han: 1, fu: 30 } },
         { playerId: 'C', value: { kind: 'HAN_FU', han: 1, fu: 30 } },
+      ],
+    }));
+  });
+
+  it('ダブロンでは各アガリ者の役満倍率を個別に保持する', async () => {
+    await click(button('B'));
+    await click(button('ロン'));
+    await click(button('A（親）'));
+    await click(input('ダブロン・トリロン'));
+    await click(button('役満'));
+    await click(button('ダブル役満'));
+    await click(input('C'));
+    expect(container.querySelector('[aria-label="役満の倍率"]')).toBeNull();
+    await click(button('役満'));
+    await click(button('トリプル役満'));
+    await click(button('B ✓'));
+    expect(container.textContent).toContain('選択中：ダブル役満');
+    await click(button('次へ'));
+    await click(button('確定して局を進める'));
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({
+      winners: [
+        { playerId: 'B', value: { kind: 'LIMIT', limit: 'YAKUMAN', yakumanMultiplier: 2 } },
+        { playerId: 'C', value: { kind: 'LIMIT', limit: 'YAKUMAN', yakumanMultiplier: 3 } },
       ],
     }));
   });

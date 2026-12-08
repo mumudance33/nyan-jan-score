@@ -241,6 +241,17 @@ button:disabled {
   min-width: 0;
 }
 
+.win-limit-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.win-dialog-center .win-score table button,
+.win-dialog-center .win-other-fu-grid button { min-height: 3.6rem; }
+
 @media (orientation: landscape) {
   .win-dialog-center-horizontal .win-limit-options .win-limit-wide { min-width: calc(4em + 3rem + 4px); }
 }
@@ -283,7 +294,7 @@ button:disabled {
   }
   .win-triple-note > fieldset, .win-triple-note > fieldset > div,
   .win-triple-note > p, .win-score-description, .win-score-table,
-  .win-other-fu, .win-other-fu-grid, .win-limit-title, .win-limit-options, .win-selected {
+  .win-other-fu, .win-other-fu-grid, .win-limit-heading, .win-limit-options, .win-selected {
     margin-top: 0.2rem;
   }
   .win-dialog-header h2 { font-size: 1.25rem; }
@@ -300,6 +311,8 @@ button:disabled {
     line-height: 1.1;
     overflow-wrap: anywhere;
   }
+  .win-dialog-center .win-score table button,
+  .win-dialog-center .win-other-fu-grid button { min-height: 2.88rem; }
   .win-score-description, .win-selected, .win-triple-note p { font-size: 0.75rem; line-height: 1.15; }
   .win-limit-options, .win-winner-tabs, .win-other-fu-grid { gap: 0.25rem; }
   .win-other-fu-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -423,6 +436,8 @@ button:disabled {
   .win-dialog:not(.rotated-modal-quarter) .win-details { gap: 0.15rem 0.4rem; }
   .win-dialog:not(.rotated-modal-quarter) .win-score table button,
   .win-dialog:not(.rotated-modal-quarter) .win-other-fu-grid button { min-height: 1.8rem; }
+  .win-dialog-center:not(.rotated-modal-quarter) .win-score table button,
+  .win-dialog-center:not(.rotated-modal-quarter) .win-other-fu-grid button { min-height: 2.16rem; }
   .win-dialog:not(.rotated-modal-quarter) .win-dialog-header button,
   .win-dialog:not(.rotated-modal-quarter) .win-actions button,
   .win-dialog:not(.rotated-modal-quarter) .win-winner-tabs button,
