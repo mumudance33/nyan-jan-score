@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -25,6 +26,11 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - uses: actions/configure-pages@v5
+      - name: Determine version
+        id: version
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node web/scripts/deployVersion.mjs
       - name: Install dependencies
         working-directory: web
         run: npm ci
@@ -35,7 +41,7 @@ jobs:
         working-directory: web
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
-          VITE_APP_VERSION: ${{ github.sha }}
+          VITE_APP_VERSION: ${{ steps.version.outputs.version }}
         run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

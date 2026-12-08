@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ManualCorrection, RoundEvent, RoundPlayer, RoundState } from '../types/mahjong';
-import { getCurrentSeatLabel } from '../utils/mahjongEngine';
 import { rollDice } from '../utils/dice';
 import { centerSeat } from '../utils/centerSeats';
 import { chooseRiichiSoundIndex, prepareRiichiSound } from '../utils/riichiSound';
@@ -170,7 +169,7 @@ export default function CenterTable({ state, rankedPlayers, initialDealerId, win
             <div className={`center-seat-content ${dealer ? 'center-dealer' : ''} ${declared ? 'center-riichi-active' : ''} ${player.id === initialDealerId ? 'center-has-initial-dealer' : ''} ${rank === 0 ? 'center-is-top' : ''}`} style={{ transform: `translate(-50%, -50%) rotate(${rotation}deg)` }}>
               {player.id === initialDealerId && <span className="center-initial-dealer">起家</span>}
               {rank === 0 && <span className="center-top-badge">TOP</span>}
-              <div className="center-seat-heading"><span>{getCurrentSeatLabel(state, player.id)}{dealer ? '・親' : ''}</span>
+              <div className="center-seat-heading">{dealer && <span>親</span>}
                 <button type="button" className="center-player-name" disabled={busy || locked} onClick={() => onWin(player.id, rotation)}>{player.name}</button>
                 <span className="center-rank">{rank + 1}位</span>
               </div>

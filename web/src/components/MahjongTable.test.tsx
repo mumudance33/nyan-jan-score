@@ -88,7 +88,9 @@ describe('卓中央の局入力', () => {
       expect(scoreRow?.querySelector('.center-score')).not.toBeNull();
       expect(scoreRow?.querySelector('.center-score-differences')).not.toBeNull();
       expect(seat.querySelectorAll('.center-player-actions button')).toHaveLength(2);
+      expect(seat.querySelector('.center-seat-heading')?.textContent).not.toMatch(/[東南西北]/);
     }
+    expect(container.querySelector('.center-seat-top .center-seat-heading')?.textContent).toContain('親');
     expect([...container.querySelectorAll('.center-rank')].map((element) => element.textContent)).toEqual(['2位', '4位', '1位', '3位']);
     expect(container.querySelectorAll('.center-top-badge')).toHaveLength(1);
     expect(container.querySelector('.center-seat-top .center-top-badge')?.textContent).toBe('TOP');
@@ -158,6 +160,7 @@ describe('卓中央の局入力', () => {
     expect(heading.textContent).toContain('満貫以上');
     expect(heading.querySelector('.win-actions')?.textContent).toContain('次へ');
     expect(button('次へ').disabled).toBe(false);
+    expect(button('次へ').classList.contains('win-next-button')).toBe(true);
     expect(container.textContent).toContain('選択中：40符3翻');
   });
 

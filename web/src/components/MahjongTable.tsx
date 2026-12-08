@@ -398,7 +398,7 @@ export default function MahjongTable({
           } else {
             setStep('RIICHI');
           }
-        }} className={submitButtonClass}>{!centerFlow && handleTripleRon() ? 'トリロンとして確定' : '次へ'}</button>
+        }} className={`${submitButtonClass} win-next-button`}>{!centerFlow && handleTripleRon() ? 'トリロンとして確定' : '次へ'}</button>
     </div>
   );
 

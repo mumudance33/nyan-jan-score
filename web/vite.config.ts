@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 export default defineConfig(({ command }) => {
   const version = command === 'serve'
     ? '開発版'
-    : process.env.VITE_APP_VERSION?.slice(0, 12) || new Date().toISOString().replace(/[-:.TZ]/g, '');
+    : process.env.VITE_APP_VERSION || new Date().toISOString().replace(/[-:.TZ]/g, '');
   return {
     base: process.env.VITE_BASE_PATH || '/',
     define: { __APP_VERSION__: JSON.stringify(version) },

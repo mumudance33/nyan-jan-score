@@ -71,6 +71,7 @@ button:disabled {
   background: #202725;
   padding: 0.5rem;
   text-align: center;
+  container-type: size;
 }
 .center-seat-right .center-seat-content, .center-seat-left .center-seat-content {
   width: calc(100dvh * 0.42);
@@ -88,8 +89,8 @@ button:disabled {
 .center-rank { flex: none; font-weight: bold; color: #fde68a; }
 .center-player-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: bold; text-decoration: underline; }
 .center-score-row { display: flex; align-items: baseline; justify-content: center; gap: 0.35rem; white-space: nowrap; }
-.center-score { font-size: clamp(1.5rem, 4vw, 3.5rem); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
-.center-score-differences { color: #d1d5db; font-size: clamp(0.78rem, 1.44vw, 1.02rem); line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.center-score { flex: none; font-size: clamp(1.25rem, min(12cqw, 26cqh), 3.5rem); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.center-score-differences { min-width: 0; color: #d1d5db; font-size: clamp(0.7rem, 1.44vw, 1.02rem); line-height: 1.1; font-variant-numeric: tabular-nums; white-space: normal; }
 .center-score-differences span { display: inline-block; white-space: nowrap; }
 .center-player-actions { display: flex; justify-content: center; gap: 0.5rem; }
 .center-player-actions button, .center-controls button {
@@ -100,6 +101,7 @@ button:disabled {
   font-weight: bold;
   background: #34443d;
 }
+.center-player-actions button { min-height: 2rem; }
 .center-player-actions button:disabled, .center-controls button:disabled { opacity: 0.5; }
 .center-riichi-active {
   background: #482022;
@@ -248,6 +250,7 @@ button:disabled {
   flex-wrap: wrap;
   gap: 0.25rem;
 }
+.win-actions .win-next-button { min-width: 8rem; }
 
 .win-dialog-center .win-score table button,
 .win-dialog-center .win-other-fu-grid button { min-height: 3.6rem; }
@@ -356,12 +359,11 @@ button:disabled {
   }
   .center-seat-heading { gap: 0.2rem; font-size: clamp(0.975rem, 3.3vw, 1.275rem); }
   .center-score-row { gap: 0.2rem; }
-  .center-score { font-size: clamp(1rem, 3vw, 1.2rem); }
   .center-score-differences { font-size: 0.72rem; }
   .center-player-actions { gap: 0.2rem; }
   .center-player-actions button {
     min-width: 4rem;
-    min-height: 2.75rem;
+    min-height: 2.2rem;
     padding: 0.25rem 0.5rem;
     font-size: 0.9rem;
   }
@@ -395,7 +397,6 @@ button:disabled {
   .center-seat-heading { font-size: 0.975rem; }
   .center-corrections { font-size: 0.9rem; }
   .center-correction { gap: 0; }
-  .center-score { font-size: 0.9rem; }
   .center-score-row { gap: 0.1rem; }
   .center-seat-content { gap: 0.05rem; }
   .center-player-actions button { min-width: 3.75rem; }
@@ -411,7 +412,7 @@ button:disabled {
   }
   .center-player-actions { width: 100%; }
   .center-player-actions button { flex: 1; }
-  .center-seat-right .center-player-actions button, .center-seat-left .center-player-actions button { min-height: 3.5rem; }
+  .center-seat-right .center-player-actions button, .center-seat-left .center-player-actions button { min-height: 2.8rem; }
   .center-actions { width: 100%; }
   .center-controls .center-actions button { flex: 1; }
   .center-controls .center-actions .center-draw-button { flex: 1.5; }
