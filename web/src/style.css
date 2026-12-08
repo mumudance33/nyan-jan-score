@@ -87,7 +87,7 @@ button:disabled {
 .center-top-badge { background: #15803d; color: #fff; }
 .center-rank { font-size: clamp(0.7rem, min(4.5cqw, 13cqh), 1.5rem); font-weight: bold; color: #fde68a; white-space: nowrap; }
 .center-score { min-width: 0; font-size: clamp(1rem, min(10cqw, 28cqh), 4rem); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.center-seat-heading { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; width: 100%; font-size: clamp(0.5rem, min(2.5cqw, 8cqh), 1rem); line-height: 1.1; }
+.center-seat-heading { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; width: 100%; font-size: clamp(0.5rem, min(3.8cqw, 14cqh), 1.25rem); line-height: 1.1; }
 .center-player-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: bold; }
 .center-score-differences { display: contents; color: #d1d5db; font-variant-numeric: tabular-nums; }
 .center-score-differences span { white-space: nowrap; }
