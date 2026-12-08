@@ -88,10 +88,22 @@ button:disabled {
 .center-rank { font-size: clamp(0.8rem, min(5.5cqw, 20cqh), 1.8rem); font-weight: bold; color: #fde68a; white-space: nowrap; }
 .center-score { min-width: 0; font-size: clamp(1rem, min(10cqw, 28cqh), 4rem); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .center-seat-heading { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; width: 100%; font-size: clamp(0.5rem, min(3.8cqw, 14cqh), 1.25rem); line-height: 1.1; }
-.center-seat-right .center-seat-heading, .center-seat-left .center-seat-heading { font-size: clamp(0.5rem, min(4.5cqw, 16cqh), 1.25rem); }
+.center-seat-right .center-seat-heading, .center-seat-left .center-seat-heading { font-size: clamp(0.75rem, min(6.75cqw, 24cqh), 1.875rem); }
 .center-player-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: bold; }
 .center-score-differences { display: contents; color: #d1d5db; font-variant-numeric: tabular-nums; }
 .center-score-differences span { white-space: nowrap; }
+.center-seat-right .center-player-name, .center-seat-left .center-player-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.center-seat-right .center-score-differences span, .center-seat-left .center-score-differences span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
 .center-player-actions { display: flex; justify-content: center; width: 100%; gap: 0.3rem; }
 .center-player-actions button, .center-controls button {
   min-height: 2.5rem;

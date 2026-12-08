@@ -178,7 +178,7 @@ export default function CenterTable({ state, rankedPlayers, initialDealerId, win
                 </div>
               </div>
               <div className="center-seat-heading">
-                <span className="center-player-name">{dealer && '親 '}{player.name}</span>
+                <span className="center-player-name" title={player.name}>{dealer && '親 '}{player.name}</span>
                 <p className="center-score-differences">
                   <span>トップ差 {topDifference.toLocaleString('ja-JP')}</span>
                   {nextDifference !== undefined && <span>次位差 {nextDifference.toLocaleString('ja-JP')}</span>}
