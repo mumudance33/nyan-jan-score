@@ -22,7 +22,7 @@ interface MahjongTableProps {
   busy: boolean;
 }
 
-type DialogMode = 'WIN' | 'WIN_METHOD' | 'DRAW' | 'ABORTIVE_DRAW' | 'CHONBO' | null;
+type DialogMode = 'WIN' | 'DRAW' | 'ABORTIVE_DRAW' | 'CHONBO' | null;
 type ActionStep = 'DETAILS' | 'RIICHI' | 'PREVIEW';
 
 const WINDS = ['東', '南', '西', '北'];
@@ -224,8 +224,8 @@ export default function MahjongTable({
     setPreview(null);
   }
 
-  function openCenterWin(id: string, angle: number) {
-    openDialog('WIN_METHOD');
+  function openCenterWin(id: string, angle: number, winMethod: 'RON' | 'TSUMO') {
+    openDialog('WIN', winMethod);
     setCenterWinner(id);
     setDialogRotation(angle);
     setWinnerIds([id]);
@@ -597,18 +597,6 @@ export default function MahjongTable({
       </section>
 
       </div>
-      {dialog === 'WIN_METHOD' && (
-        <Modal title="アガリ方法" onClose={closeDialog} rotation={dialogRotation}>
-          <p className="mb-4 font-bold">{state.players.find((player) => player.id === centerWinner)?.name}のアガリ</p>
-          <div className="grid grid-cols-2 gap-3">
-            {(['RON', 'TSUMO'] as const).map((value) => (
-              <button key={value} type="button" className={submitButtonClass} onClick={() => { setMethod(value); setDialog('WIN'); }}>
-                {value === 'RON' ? 'ロン' : 'ツモ'}
-              </button>
-            ))}
-          </div>
-        </Modal>
-      )}
       {dialog === 'WIN' && (
         <Modal title={step === 'DETAILS' ? `${method === 'RON' ? 'ロン' : 'ツモ'}を入力` : step === 'RIICHI' ? 'この局のリーチは？' : '点数の確認'} onClose={closeDialog} winLayout={step === 'DETAILS'} centerWin={step === 'DETAILS' && Boolean(centerWinner)} centerHorizontalWin={Boolean(centerWinner) && (dialogRotation === 0 || dialogRotation === 180)} rotation={dialogRotation}>
           {step === 'DETAILS' ? (

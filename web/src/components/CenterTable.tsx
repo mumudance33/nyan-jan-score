@@ -12,7 +12,7 @@ interface Props {
   winEvents: RoundEvent[];
   busy: boolean;
   locked: boolean;
-  onWin: (id: string, angle: number) => void;
+  onWin: (id: string, angle: number, method: 'RON' | 'TSUMO') => void;
   onRiichi: (id: string, cancel: boolean) => Promise<void>;
   onCorrection: (correction: ManualCorrection) => Promise<void>;
   correctionLocked: boolean;
@@ -166,23 +166,28 @@ export default function CenterTable({ state, rankedPlayers, initialDealerId, win
         const { position, rotation } = centerSeat(state.playerCount, index);
         return (
           <div className={`center-seat center-seat-${position}`} key={player.id}>
-            <div className={`center-seat-content ${dealer ? 'center-dealer' : ''} ${declared ? 'center-riichi-active' : ''} ${player.id === initialDealerId ? 'center-has-initial-dealer' : ''} ${rank === 0 ? 'center-is-top' : ''}`} style={{ transform: `translate(-50%, -50%) rotate(${rotation}deg)` }}>
-              {player.id === initialDealerId && <span className="center-initial-dealer">起家</span>}
-              {rank === 0 && <span className="center-top-badge">TOP</span>}
-              <div className="center-seat-heading">{dealer && <span>親</span>}
-                <button type="button" className="center-player-name" disabled={busy || locked} onClick={() => onWin(player.id, rotation)}>{player.name}</button>
-                <span className="center-rank">{rank + 1}位</span>
-              </div>
+            <div className={`center-seat-content ${dealer ? 'center-dealer' : ''} ${declared ? 'center-riichi-active' : ''}`} style={{ transform: `translate(-50%, -50%) rotate(${rotation}deg)` }}>
               <div className="center-score-row">
+                <div className="center-dealer-slot">
+                  {player.id === initialDealerId && <span className="center-initial-dealer">起家</span>}
+                </div>
                 <div className="center-score">{player.score.toLocaleString('ja-JP')}</div>
+                <div className="center-rank-slot">
+                  {rank > 0 && <span className="center-rank">{rank + 1}位</span>}
+                  {rank === 0 && <span className="center-top-badge">TOP</span>}
+                </div>
+              </div>
+              <div className="center-seat-heading">
+                <span className="center-player-name">{dealer && '親 '}{player.name}</span>
                 <p className="center-score-differences">
                   <span>トップ差 {topDifference.toLocaleString('ja-JP')}</span>
-                  {nextDifference !== undefined && <>　<span>次位差 {nextDifference.toLocaleString('ja-JP')}</span></>}
+                  {nextDifference !== undefined && <span>次位差 {nextDifference.toLocaleString('ja-JP')}</span>}
                 </p>
               </div>
               <div className="center-player-actions">
                 <button type="button" disabled={busy || locked} aria-pressed={declared} onClick={() => void declare(player.id, declared)}>{declared ? 'リーチ取消' : 'リーチ'}</button>
-                <button type="button" disabled={busy || locked} onClick={() => onWin(player.id, rotation)}>和了</button>
+                <button type="button" disabled={busy || locked} onClick={() => onWin(player.id, rotation, 'TSUMO')}>ツモ</button>
+                <button type="button" disabled={busy || locked} onClick={() => onWin(player.id, rotation, 'RON')}>ロン</button>
               </div>
               {riichiEffect?.playerId === player.id && (
                 <div key={riichiEffect.sequence} className="center-riichi-effect" role="status" aria-label={`${player.name}がリーチ`}>

@@ -30,6 +30,13 @@ function button(text: string): HTMLButtonElement {
   return found;
 }
 
+function seatButton(player: string, text: string): HTMLButtonElement {
+  const seat = [...container.querySelectorAll('.center-seat')].find((item) => item.querySelector('.center-player-name')?.textContent?.replace(/^親 /, '') === player);
+  const found = [...(seat?.querySelectorAll('button') ?? [])].find((item) => item.textContent?.trim() === text);
+  if (!found) throw new Error(`Seat button not found: ${player} ${text}`);
+  return found;
+}
+
 function input(label: string): HTMLInputElement {
   const found = [...container.querySelectorAll('label')].find((item) => item.textContent?.trim() === label)?.querySelector('input');
   if (!found) throw new Error(`Input not found: ${label}`);
@@ -78,22 +85,24 @@ describe('卓中央の局入力', () => {
     await renderTable([], scored);
     const differences = [...container.querySelectorAll('.center-score-differences')].map((element) => element.textContent);
     expect(differences).toEqual([
-      'トップ差 0　次位差 0',
-      'トップ差 10,000　次位差 5,000',
+      'トップ差 0次位差 0',
+      'トップ差 10,000次位差 5,000',
       'トップ差 0',
-      'トップ差 5,000　次位差 5,000',
+      'トップ差 5,000次位差 5,000',
     ]);
     for (const seat of container.querySelectorAll('.center-seat')) {
       const scoreRow = seat.querySelector('.center-score-row');
-      expect(scoreRow?.querySelector('.center-score')).not.toBeNull();
-      expect(scoreRow?.querySelector('.center-score-differences')).not.toBeNull();
-      expect(seat.querySelectorAll('.center-player-actions button')).toHaveLength(2);
+      expect([...scoreRow!.children].map((element) => element.className)).toEqual(['center-dealer-slot', 'center-score', 'center-rank-slot']);
+      expect(seat.querySelector('.center-seat-heading .center-player-name')).not.toBeNull();
+      expect(seat.querySelector('.center-seat-heading .center-score-differences')).not.toBeNull();
+      expect([...seat.querySelectorAll('.center-player-actions button')].map((element) => element.textContent)).toEqual(['リーチ', 'ツモ', 'ロン']);
       expect(seat.querySelector('.center-seat-heading')?.textContent).not.toMatch(/[東南西北]/);
     }
     expect(container.querySelector('.center-seat-top .center-seat-heading')?.textContent).toContain('親');
-    expect([...container.querySelectorAll('.center-rank')].map((element) => element.textContent)).toEqual(['2位', '4位', '1位', '3位']);
+    expect([...container.querySelectorAll('.center-rank')].map((element) => element.textContent)).toEqual(['2位', '4位', '3位']);
     expect(container.querySelectorAll('.center-top-badge')).toHaveLength(1);
     expect(container.querySelector('.center-seat-top .center-top-badge')?.textContent).toBe('TOP');
+    expect(container.querySelector('.center-seat-top .center-rank')).toBeNull();
     expect(container.querySelector('.center-draw-button')?.textContent).toBe('流局');
     scored.halfGames[0].state = {
       ...scored.halfGames[0].state,
@@ -101,10 +110,11 @@ describe('卓中央の局入力', () => {
     };
     await renderTable([], { ...scored, halfGames: [...scored.halfGames] });
     expect(container.querySelector('.center-seat-right .center-score-differences')?.textContent).toBe('トップ差 0');
-    expect(container.querySelector('.center-seat-top .center-score-differences')?.textContent).toBe('トップ差 5,000　次位差 5,000');
-    expect([...container.querySelectorAll('.center-rank')].map((element) => element.textContent)).toEqual(['3位', '1位', '2位', '4位']);
+    expect(container.querySelector('.center-seat-top .center-score-differences')?.textContent).toBe('トップ差 5,000次位差 5,000');
+    expect([...container.querySelectorAll('.center-rank')].map((element) => element.textContent)).toEqual(['3位', '2位', '4位']);
     expect(container.querySelectorAll('.center-top-badge')).toHaveLength(1);
     expect(container.querySelector('.center-seat-right .center-top-badge')?.textContent).toBe('TOP');
+    expect(container.querySelector('.center-seat-right .center-rank')).toBeNull();
   });
 
   it('起家は局の進行や親の修正後も半荘開始時のプレーヤーに表示する', async () => {
@@ -131,8 +141,8 @@ describe('卓中央の局入力', () => {
     };
     await renderTable([], threePlayerMatch);
     expect([...container.querySelectorAll('.center-score-differences')].map((element) => element.textContent)).toEqual([
-      'トップ差 5,000　次位差 5,000',
-      'トップ差 10,000　次位差 5,000',
+      'トップ差 5,000次位差 5,000',
+      'トップ差 10,000次位差 5,000',
       'トップ差 0',
     ]);
     expect(container.querySelectorAll('.center-top-badge')).toHaveLength(1);
@@ -141,9 +151,10 @@ describe('卓中央の局入力', () => {
 
   it('正面・向かいの和了画面だけ満貫、跳満、倍満を拡大対象にする', async () => {
     for (const [player, horizontal] of [['A', true], ['C', true], ['B', false], ['D', false]] as const) {
-      await click(button(player));
-      await click(button('ツモ'));
+      await click(seatButton(player, 'ツモ'));
       const dialog = container.querySelector('[role="dialog"]')!;
+      expect(dialog.getAttribute('aria-label')).toBe('ツモを入力');
+      expect(dialog.textContent).toContain(`アガリ者：${player}`);
       expect(dialog.classList.contains('win-dialog-center-horizontal')).toBe(horizontal);
       expect([...dialog.querySelectorAll('.win-limit-wide')].map((element) => element.textContent)).toEqual(['満貫', '跳満', '倍満']);
       expect(dialog.querySelector('.win-dialog-header')).toBeNull();
@@ -152,9 +163,30 @@ describe('卓中央の局入力', () => {
     }
   });
 
+  it('各席のロン・ツモから選択画面を挟まず、押した人の入力画面を開く', async () => {
+    for (const [player, rotation] of [['A', 0], ['B', 270], ['C', 180], ['D', 90]] as const) {
+      for (const method of ['ロン', 'ツモ'] as const) {
+        await click(seatButton(player, method));
+        const dialog = container.querySelector<HTMLElement>('[role="dialog"]')!;
+        expect(dialog.getAttribute('aria-label')).toBe(`${method}を入力`);
+        expect(dialog.textContent).toContain(`アガリ者：${player}`);
+        expect(dialog.textContent?.includes('放銃者')).toBe(method === 'ロン');
+        expect(dialog.style.transform).toBe(rotation ? `translate(-50%, -50%) rotate(${rotation}deg)` : '');
+        await click(button('キャンセル'));
+      }
+    }
+  });
+
+  it('対局終了時は各席の操作ボタンを無効にする', async () => {
+    const ended: Match = { ...match, halfGames: [{ ...match.halfGames[0], state: { ...state, ended: true } }] };
+    await renderTable([], ended);
+    for (const action of container.querySelectorAll<HTMLButtonElement>('.center-player-actions button')) {
+      expect(action.disabled).toBe(true);
+    }
+  });
+
   it('正面の点数選択後も操作ボタンを満貫以上の見出しに表示する', async () => {
-    await click(button('A'));
-    await click(button('ツモ'));
+    await click(seatButton('A', 'ツモ'));
     await click(container.querySelector<HTMLButtonElement>('[aria-label="A 3翻40符 2,600オール"]')!);
     const heading = container.querySelector('.win-limit-heading')!;
     expect(heading.textContent).toContain('満貫以上');
@@ -169,8 +201,7 @@ describe('卓中央の局入力', () => {
     ['ダブル役満', 'ダブル役満', 2, '+97,300点'],
     ['トリプル役満', 'トリプル役満', 3, '+145,300点'],
   ] as const)('役満を選択して%sの点数を確認・確定する', async (choice, label, multiplier, expected) => {
-    await click(button('A'));
-    await click(button('ツモ'));
+    await click(seatButton('A', 'ツモ'));
     expect(container.querySelector('[aria-label="役満の倍率"]')).toBeNull();
     expect([...container.querySelectorAll('button')].some((item) => item.textContent === 'ダブル役満')).toBe(false);
     await click(button('役満'));
@@ -191,8 +222,7 @@ describe('卓中央の局入力', () => {
   });
 
   it('役満の倍率選択中に別の点数へ変更できる', async () => {
-    await click(button('A'));
-    await click(button('ツモ'));
+    await click(seatButton('A', 'ツモ'));
     await click(button('役満'));
     await click(button('ダブル役満'));
     await click(button('満貫'));
@@ -322,8 +352,7 @@ describe('卓中央の局入力', () => {
   });
 
   it('ダブロンを選んでから2人目を入力し、全員の変動を確認して確定する', async () => {
-    await click(button('B'));
-    await click(button('ロン'));
+    await click(seatButton('B', 'ロン'));
     await click(button('A（親）'));
     expect(container.textContent).not.toContain('他のアガリ者');
     await click(input('ダブロン・トリロン'));
@@ -345,8 +374,7 @@ describe('卓中央の局入力', () => {
   });
 
   it('ダブロンでは各アガリ者の役満倍率を個別に保持する', async () => {
-    await click(button('B'));
-    await click(button('ロン'));
+    await click(seatButton('B', 'ロン'));
     await click(button('A（親）'));
     await click(input('ダブロン・トリロン'));
     await click(button('役満'));
@@ -368,8 +396,7 @@ describe('卓中央の局入力', () => {
   });
 
   it('トリロンは得点移動なしの確認画面を経て確定する', async () => {
-    await click(button('B'));
-    await click(button('ロン'));
+    await click(seatButton('B', 'ロン'));
     await click(button('A（親）'));
     await click(input('ダブロン・トリロン'));
     await click(container.querySelector<HTMLButtonElement>('[aria-label="B 1翻30符 1,000"]')!);
@@ -384,8 +411,7 @@ describe('卓中央の局入力', () => {
   });
 
   it('ツモでは供託を反映し、直接確認画面に進む', async () => {
-    await click(button('B'));
-    await click(button('ツモ'));
+    await click(seatButton('B', 'ツモ'));
     await click(container.querySelector<HTMLButtonElement>('[aria-label="B 1翻30符 300 / 500"]')!);
     await click(button('次へ'));
     expect(container.querySelector('[aria-label="点数の確認"]')?.textContent).toContain('+2,400点');
