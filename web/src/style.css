@@ -78,18 +78,20 @@ button:disabled {
   max-width: 44dvh;
   height: min(20vw, 22dvh);
 }
-.seat-setup-seat { justify-content: stretch; gap: 0.15rem; }
+.seat-setup-seat { display: grid; grid-template-rows: minmax(0, 1fr) minmax(2.2rem, 1fr); gap: 0.15rem; }
 .seat-setup-seat button {
   min-width: 0; border: 1px solid #9aaba3;
   border-radius: 0.5rem; padding: 0.15rem; background: #34443d; color: #fff;
   font-size: clamp(0.55rem, min(3.5cqw, 10cqh), 1rem); font-weight: bold;
 }
 .seat-setup-seat button:disabled { opacity: 0.4; }
-.seat-setup-members { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.15rem; overflow-y: auto; }
-.seat-setup-members button { min-height: 1.7rem; overflow-wrap: anywhere; }
+.seat-setup-seat:has(.seat-setup-members button:nth-child(9)) { grid-template-rows: minmax(0, 3fr) minmax(2.2rem, 2fr); }
+.seat-setup-members { width: 100%; min-width: 0; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 0.15rem; }
+.seat-setup-members button { width: 100%; min-height: 0; overflow: hidden; white-space: nowrap; line-height: 1; }
+.seat-setup-name { display: inline-block; line-height: 1; white-space: nowrap; }
 .seat-setup-members button[aria-pressed="true"] { background: #15803d; border-color: #86efac; }
-.seat-setup-actions { display: flex; gap: 0.15rem; }
-.seat-setup-actions button { flex: 1; min-height: 1.7rem; }
+.seat-setup-actions { display: flex; min-height: 0; gap: 0.15rem; }
+.seat-setup-actions button { flex: 1; min-height: 0; }
 .seat-setup-last-roll { border: 3px solid #f59e0b; }
 .seat-setup-controls { overflow: auto; padding: 0.3rem; }
 .seat-setup-controls h1 { font-size: clamp(0.9rem, 3vw, 1.5rem); font-weight: 900; }

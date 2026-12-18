@@ -3,6 +3,7 @@ import type { NewMatchSetup } from './GameSetup';
 import { centerSeat } from '../utils/centerSeats';
 import { rollDice } from '../utils/dice';
 import DiceDisplay from './DiceDisplay';
+import FittedName from './FittedName';
 
 interface Props {
   setup: NewMatchSetup;
@@ -48,10 +49,10 @@ export default function SeatSetup({ setup, busy, onBack, onStart }: Props) {
                 style={{ transform: `translate(-50%, -50%) rotate(${rotation}deg)` }}>
                 <div className="seat-setup-members" role="group" aria-label={`席${index + 1}のメンバー`}>
                   {setup.players.map((player) => (
-                    <button key={player.id} type="button" aria-pressed={id === player.id}
+                    <button key={player.id} type="button" title={player.name} aria-pressed={id === player.id}
                       disabled={busy || (seats.includes(player.id) && player.id !== id)}
                       onClick={() => setSeats((current) => current.map((seat, i) => i === index ? player.id : seat))}>
-                      {player.name}
+                      <FittedName name={player.name} />
                     </button>
                   ))}
                 </div>
