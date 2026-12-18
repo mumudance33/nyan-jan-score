@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import GameSetup, { type NewMatchSetup } from './components/GameSetup';
+import SeatSetup from './components/SeatSetup';
 import HalfGameResults from './components/HalfGameResults';
 import MahjongTable from './components/MahjongTable';
 import RecordsPage from './components/RecordsPage';
@@ -16,7 +17,8 @@ import {
 import { calculateSettlement } from './utils/settlement';
 import { appVersion, updateApp } from './utils/appUpdate';
 
-type Page = 'HOME' | 'SETUP' | 'TABLE' | 'RECORDS';
+type Page = 'HOME' | 'SETUP' | 'SEATS' | 'TABLE' | 'RECORDS';
+type PreparedMatch = NewMatchSetup & { initialPlayerIds: string[]; dealerId: string };
 
 function localDateKey(date = new Date()): string {
   return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
@@ -48,14 +50,14 @@ export default function App() {
   const [currentMatchId, setCurrentMatchId] = useState('');
   const [currentHalfGameId, setCurrentHalfGameId] = useState('');
   const [currentEvents, setCurrentEvents] = useState<RoundEvent[]>([]);
-  const [pendingSetup, setPendingSetup] = useState<NewMatchSetup | null>(null);
+  const [pendingSetup, setPendingSetup] = useState<PreparedMatch | null>(null);
+  const [draftSetup, setDraftSetup] = useState<NewMatchSetup | null>(null);
   const [pendingKyotaku, setPendingKyotaku] = useState<Record<string, number>>({});
   const [memo, setMemo] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
-  const [centerMode, setCenterMode] = useState(true);
   const [updating, setUpdating] = useState(false);
 
   const refreshMatches = useCallback(async () => {
@@ -75,6 +77,7 @@ export default function App() {
     await refreshMatches();
     setMemo(await db.loadLocalMemo());
     setPendingSetup(null);
+    setDraftSetup(null);
     setCurrentMatchId('');
     setCurrentHalfGameId('');
     setCurrentEvents([]);
@@ -113,14 +116,13 @@ export default function App() {
       setCurrentMatchId(saved.id);
       setCurrentHalfGameId(halfGameId);
       setCurrentEvents(events);
-      setCenterMode(true);
       setPage('TABLE');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '対局を開けませんでした。');
     }
   }
 
-  async function startNewMatch(setup: NewMatchSetup) {
+  async function startNewMatch(setup: PreparedMatch) {
     setBusy(true);
     setError('');
     try {
@@ -156,13 +158,16 @@ export default function App() {
           if (!player) throw new Error('最初の半荘のメンバーが見つかりません。');
           return { ...player, score: setup.rules.initialPoints };
         }),
-        dealerIndex: 0,
+        dealerIndex: setup.initialPlayerIds.indexOf(setup.dealerId),
         roundWind: 0,
         roundNumber: 1,
         honba: 0,
         kyotaku: 0,
         ended: false,
       };
+      if (state.dealerIndex < 0 || state.players.length !== setup.rules.playerCount || new Set(setup.initialPlayerIds).size !== state.players.length) {
+        throw new Error('席順または起家の指定が正しくありません。');
+      }
       const match: Match = {
         id: matchId,
         title,
@@ -182,7 +187,7 @@ export default function App() {
       await db.createMatch(match);
       await refreshMatches();
       setPendingSetup(null);
-      setCenterMode(true);
+      setDraftSetup(null);
       setPage('TABLE');
       setCurrentMatchId(matchId);
       setCurrentHalfGameId(halfGameId);
@@ -442,7 +447,14 @@ export default function App() {
   }
 
   if (page === 'SETUP') {
-    return <GameSetup previousSetup={lastSetup} playerRoster={playerRoster} onCancel={() => setPage('HOME')} onStart={startNewMatch} busy={busy} />;
+    return <GameSetup previousSetup={lastSetup} draft={draftSetup ?? undefined} playerRoster={playerRoster}
+      onCancel={() => { setDraftSetup(null); setPage('HOME'); }}
+      onStart={async (setup) => { setDraftSetup(setup); setPage('SEATS'); }} busy={busy} />;
+  }
+
+  if (page === 'SEATS' && draftSetup) {
+    return <SeatSetup setup={draftSetup} busy={busy} onBack={() => setPage('SETUP')}
+      onStart={(initialPlayerIds, dealerId) => startNewMatch({ ...draftSetup, initialPlayerIds, dealerId })} />;
   }
 
   if (page === 'RECORDS') {
@@ -471,8 +483,6 @@ export default function App() {
           onAction={(action) => guardedOperation(() => commitAction(action))}
           onCorrection={(correction) => guardedOperation(() => commitCorrection(correction))}
           onRiichi={(playerId, cancel) => guardedOperation(() => commitRiichi(playerId, cancel))}
-          centerMode={centerMode}
-          onCenterModeChange={setCenterMode}
           onUndo={() => guardedOperation(undoLatestProgress)}
           onResume={() => guardedOperation(resumeRound)}
           onSettle={(kyotaku) => guardedOperation(() => settleCurrentHalfGame(kyotaku))}
@@ -507,7 +517,7 @@ export default function App() {
         <p className="mt-3 max-w-2xl leading-relaxed text-emerald-50">
           メンバーとルールを設定して対局を開始します。進行中の対局はこのブラウザーに保存され、再起動後も再開できます。
         </p>
-        <button type="button" disabled={loading || busy} onClick={() => { setError(''); setPage('SETUP'); }}
+        <button type="button" disabled={loading || busy} onClick={() => { setError(''); setDraftSetup(null); setPage('SETUP'); }}
           className="mt-5 min-h-14 rounded-xl bg-white px-6 text-lg font-black text-emerald-950 hover:bg-emerald-50 disabled:opacity-60">
           新しい対局を設定
         </button>
@@ -562,14 +572,6 @@ export default function App() {
         )}
       </section>
 
-      <section className="mt-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-        <h2 className="text-xl font-bold">現在の実装範囲</h2>
-        <p className="mt-2 leading-relaxed text-slate-700">
-          フェーズ6: プレイヤー名簿と対局横断の戦績、対局履歴の削除・詳細表示に対応しました。データは端末内に保存されます。
-        </p>
-        <p className="mt-3 text-sm text-slate-500">対局データはこのブラウザーのIndexedDBに保存されます。ブラウザーデータを消去すると失われる可能性があります。</p>
-      </section>
-
       <details className="mt-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
         <summary className="cursor-pointer font-bold text-slate-800">端末内保存の動作確認（開発用）</summary>
         <p className="mt-2 text-sm text-slate-600">このメモは対局データではありません。</p>
@@ -611,7 +613,7 @@ export default function App() {
                 </article>
               ))}
             </div>
-            <button type="button" disabled={busy} onClick={() => setPendingSetup(null)}
+            <button type="button" disabled={busy} onClick={() => { setPendingSetup(null); setDraftSetup(null); }}
               className="mt-5 min-h-12 w-full rounded-xl border border-slate-300 px-4 font-bold disabled:opacity-50">
               新規対局をキャンセル
             </button>

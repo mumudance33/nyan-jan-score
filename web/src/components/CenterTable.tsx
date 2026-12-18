@@ -24,6 +24,7 @@ export default function CenterTable({ state, rankedPlayers, initialDealerId, win
   const [dice, setDice] = useState<[number, number] | null>(null);
   const [pendingDice, setPendingDice] = useState<[number, number] | null>(null);
   const [error, setError] = useState('');
+  const [kyotakuChange, setKyotakuChange] = useState<1 | -1 | null>(null);
   const [riichiEffect, setRiichiEffect] = useState<{ playerId: string; sequence: number } | null>(null);
   const [now, setNow] = useState(() => new Date());
   const soundUrls = useRef<string[] | null>(null);
@@ -119,12 +120,34 @@ export default function CenterTable({ state, rankedPlayers, initialDealerId, win
     }
   }
 
-  async function correct(correction: ManualCorrection) {
+  async function correct(correction: ManualCorrection): Promise<boolean> {
     setError('');
     try {
       await onCorrection(correction);
+      return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '補正を保存できませんでした。');
+      return false;
+    }
+  }
+
+  async function correctKyotaku(playerId: string) {
+    if (kyotakuChange === null) return;
+    if (kyotakuChange < 0 && state.kyotaku - 1 < (state.declaredRiichiPlayerIds?.length ?? 0)) {
+      setError('この局のリーチ棒はリーチ取消から戻してください。');
+      return;
+    }
+    if (await correct({ kyotaku: kyotakuChange, scores: { [playerId]: -1000 * kyotakuChange } })) {
+      setKyotakuChange(null);
+    }
+  }
+
+  function changeCounter(key: 'honba' | 'kyotaku', delta: 1 | -1) {
+    if (key === 'honba') {
+      void correct({ honba: delta });
+    } else {
+      setError('');
+      setKyotakuChange(delta);
     }
   }
 
@@ -209,10 +232,10 @@ export default function CenterTable({ state, rankedPlayers, initialDealerId, win
               ] as const).map(({ label, value, key }) => (
                 <div key={key} className="center-correction">
                   <button type="button" aria-label={`${label}を減らす`} disabled={busy || correctionLocked || value === 0}
-                    onClick={() => void correct({ [key]: -1 })}>−</button>
+                    onClick={() => changeCounter(key, -1)}>−</button>
                   <span>{label} {value}</span>
                   <button type="button" aria-label={`${label}を増やす`} disabled={busy || correctionLocked}
-                    onClick={() => void correct({ [key]: 1 })}>＋</button>
+                    onClick={() => changeCounter(key, 1)}>＋</button>
                 </div>
               ))}
             </div>
@@ -227,7 +250,25 @@ export default function CenterTable({ state, rankedPlayers, initialDealerId, win
           <button type="button" onClick={onSettings}>設定・その他</button>
         </div>
       </div>
-      {error && <p role="alert" className="center-error">{error}</p>}
+      {error && kyotakuChange === null && <p role="alert" className="center-error">{error}</p>}
+      {kyotakuChange !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <section role="dialog" aria-modal="true" aria-label="供託するプレーヤーを選択"
+            className="w-full max-w-lg rounded-2xl bg-white p-5 text-slate-900">
+            <h2 className="text-xl font-black">{kyotakuChange > 0 ? '誰から供託しますか？' : '誰に供託を戻しますか？'}</h2>
+            <p className="mt-2">選んだプレーヤーの持ち点を{kyotakuChange > 0 ? '1,000点減らします' : '1,000点戻します'}。</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {state.players.map((player) => (
+                <button key={player.id} type="button" disabled={busy} onClick={() => void correctKyotaku(player.id)}
+                  className="min-h-12 rounded-xl border border-slate-300 px-3 font-bold">{player.name}</button>
+              ))}
+            </div>
+            {error && <p role="alert" className="mt-3 text-red-700">{error}</p>}
+            <button type="button" disabled={busy} onClick={() => { setKyotakuChange(null); setError(''); }}
+              className="mt-3 min-h-11 rounded-xl border border-slate-300 px-4 font-bold">キャンセル</button>
+          </section>
+        </div>
+      )}
       {pendingDice && <DiceDialog result={pendingDice} onCancel={() => setPendingDice(null)}
         onConfirm={() => { setDice(pendingDice); setPendingDice(null); }} />}
     </section>

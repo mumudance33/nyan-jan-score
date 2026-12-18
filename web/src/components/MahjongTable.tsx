@@ -14,8 +14,6 @@ interface MahjongTableProps {
   onAction: (action: RoundAction) => Promise<void>;
   onCorrection: (correction: ManualCorrection) => Promise<void>;
   onRiichi: (playerId: string, cancel: boolean) => Promise<void>;
-  centerMode: boolean;
-  onCenterModeChange: (center: boolean) => void;
   onUndo: () => Promise<void>;
   onResume: () => Promise<void>;
   onSettle: (remainingKyotaku: number) => Promise<void>;
@@ -60,8 +58,6 @@ export default function MahjongTable({
   onAction,
   onCorrection,
   onRiichi,
-  centerMode,
-  onCenterModeChange,
   onUndo,
   onResume,
   onSettle,
@@ -191,7 +187,7 @@ export default function MahjongTable({
   const correctionIsLocked = halfGame.status !== 'IN_PROGRESS' || match.status !== 'IN_PROGRESS';
   const initialState = firstHalfEvent?.before ?? state;
   const initialDealerId = initialState.players[initialState.dealerIndex].id;
-  const centerFlow = centerMode && !centerSettings;
+  const centerFlow = !centerSettings;
   const isThreePlayer = state.playerCount === 3;
   const availableAbortiveReasons = isThreePlayer
     ? [{ value: 'KYUUSHU_KYUUHAI' as const, label: '九種九牌' }, { value: 'FOUR_KANS' as const, label: '四槓散了' }]
@@ -249,10 +245,10 @@ export default function MahjongTable({
     }
   }
 
-  async function commitCorrection(scores?: Record<string, number>, honba?: number, kyotaku?: number) {
+  async function commitCorrection(scores?: Record<string, number>, honba?: number) {
     setActionError('');
     try {
-      await onCorrection({ scores, honba, kyotaku });
+      await onCorrection({ scores, honba });
     } catch (error) {
       setActionError(error instanceof Error ? error.message : '補正を保存できませんでした。');
     }
@@ -403,19 +399,16 @@ export default function MahjongTable({
   );
 
   return (
-    <main className={centerMode && !centerSettings ? 'center-main' : 'mx-auto min-h-screen max-w-7xl px-3 py-4 sm:px-6 sm:py-7'}>
-      {centerMode && !centerSettings && <CenterTable state={state} rankedPlayers={rankedPlayers} initialDealerId={initialDealerId} winEvents={centerWinHistory} busy={busy} locked={roundIsLocked} correctionLocked={correctionIsLocked}
+    <main className={!centerSettings ? 'center-main' : 'mx-auto min-h-screen max-w-7xl px-3 py-4 sm:px-6 sm:py-7'}>
+      {!centerSettings && <CenterTable state={state} rankedPlayers={rankedPlayers} initialDealerId={initialDealerId} winEvents={centerWinHistory} busy={busy} locked={roundIsLocked} correctionLocked={correctionIsLocked}
         onWin={openCenterWin} onRiichi={onRiichi} onCorrection={onCorrection} onDraw={() => openDialog('DRAW')} onSettings={() => setCenterSettings(true)} />}
-      <div hidden={centerMode && !centerSettings}>
+      <div hidden={!centerSettings}>
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button type="button" onClick={onBack} className={secondaryButtonClass}>トップ</button>
-          <button type="button" onClick={() => { onCenterModeChange(!centerMode); setCenterSettings(false); }} className={secondaryButtonClass}>
-            {centerMode ? '通常表示に切り替え' : '卓中央表示に切り替え'}
-          </button>
-          {centerMode && <button type="button" onClick={() => setCenterSettings(false)} className={secondaryButtonClass}>卓中央へ戻る</button>}
+          <button type="button" onClick={() => setCenterSettings(false)} className={secondaryButtonClass}>卓中央へ戻る</button>
           <div>
-            <p className="text-xs font-bold tracking-widest text-emerald-700">MAHJONG TABLE</p>
+            <p className="text-xs font-bold tracking-widest text-emerald-700">設定・その他</p>
             <h1 className="text-xl font-black text-emerald-950 sm:text-2xl">{match.title} ・ 第{halfGame.number}半荘</h1>
           </div>
         </div>
@@ -444,7 +437,12 @@ export default function MahjongTable({
       )}
       {actionError && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 font-bold text-red-800">{actionError}</p>}
 
-      <section className={`grid gap-3 ${state.playerCount === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'}`}>
+      <section aria-label="持ち点の調整" className="mt-4">
+      <h2 className="mb-2 text-lg font-bold">持ち点の調整</h2>
+      <p className="mb-3 font-bold">持ち点合計 {formattedScore(state.players.reduce((sum, player) => sum + player.score, 0))}点
+        ・供託込み {formattedScore(state.players.reduce((sum, player) => sum + player.score, 0) + state.kyotaku * 1_000)}点
+        ・基準との差 {formattedScore(state.players.reduce((sum, player) => sum + player.score, 0) + state.kyotaku * 1_000 - match.rules.initialPoints * state.playerCount)}点</p>
+      <div className={`grid gap-3 ${state.playerCount === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'}`}>
         {state.players.map((player) => {
           const rank = rankedPlayers.findIndex((candidate) => candidate.id === player.id) + 1;
           const nextRank = rank > 1 ? rankedPlayers[rank - 2] : undefined;
@@ -478,11 +476,12 @@ export default function MahjongTable({
             </article>
           );
         })}
+      </div>
       </section>
 
       <section className="mt-4 grid gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
         <div>
-          <h2 className="font-bold text-slate-900">親・局・本場・供託の補正</h2>
+          <h2 className="font-bold text-slate-900">親・局・本場の補正</h2>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" disabled={roundIsLocked || busy} onClick={() => {
               setDraftDealer(state.dealerIndex);
@@ -494,11 +493,9 @@ export default function MahjongTable({
             {([
               { label: '本場 −', correction: { honba: -1 }, disabled: state.honba === 0 },
               { label: '本場 ＋', correction: { honba: 1 }, disabled: false },
-              { label: '供託 −', correction: { kyotaku: -1 }, disabled: state.kyotaku === 0 },
-              { label: '供託 ＋', correction: { kyotaku: 1 }, disabled: false },
-            ] as { label: string; correction: { honba?: number; kyotaku?: number }; disabled: boolean }[]).map(({ label, correction, disabled }) => (
+            ] as { label: string; correction: { honba?: number }; disabled: boolean }[]).map(({ label, correction, disabled }) => (
               <button key={label} type="button" disabled={correctionIsLocked || busy || disabled}
-                onClick={() => void commitCorrection(undefined, correction.honba, correction.kyotaku)}
+                onClick={() => void commitCorrection(undefined, correction.honba)}
                 className={`${secondaryButtonClass} min-h-10 px-3 text-sm`}>
                 {label}
               </button>
@@ -506,9 +503,6 @@ export default function MahjongTable({
           </div>
         </div>
         <div className="grid grid-cols-3 auto-rows-[44px] gap-2 sm:grid-cols-5">
-          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('WIN', 'RON')} className={`${submitButtonClass} row-span-2 px-2 text-xl`}>ロン</button>
-          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('WIN', 'TSUMO')} className={`${submitButtonClass} row-span-2 px-2 text-xl`}>ツモ</button>
-          <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('DRAW')} className={`${secondaryButtonClass} row-span-2 px-2 text-xl`}>流局</button>
           <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('ABORTIVE_DRAW')} className={`${secondaryButtonClass} min-h-0 px-2`}>途中流局</button>
           <button type="button" disabled={roundIsLocked || busy} onClick={() => openDialog('CHONBO')} className={`${secondaryButtonClass} min-h-0 px-2`}>チョンボ</button>
           <button type="button" disabled={correctionIsLocked || busy} onClick={() => {

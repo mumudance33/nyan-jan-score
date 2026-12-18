@@ -78,6 +78,25 @@ button:disabled {
   max-width: 44dvh;
   height: min(20vw, 22dvh);
 }
+.seat-setup-seat { justify-content: stretch; gap: 0.15rem; }
+.seat-setup-seat button {
+  min-width: 0; border: 1px solid #9aaba3;
+  border-radius: 0.5rem; padding: 0.15rem; background: #34443d; color: #fff;
+  font-size: clamp(0.55rem, min(3.5cqw, 10cqh), 1rem); font-weight: bold;
+}
+.seat-setup-seat button:disabled { opacity: 0.4; }
+.seat-setup-members { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.15rem; overflow-y: auto; }
+.seat-setup-members button { min-height: 1.7rem; overflow-wrap: anywhere; }
+.seat-setup-members button[aria-pressed="true"] { background: #15803d; border-color: #86efac; }
+.seat-setup-actions { display: flex; gap: 0.15rem; }
+.seat-setup-actions button { flex: 1; min-height: 1.7rem; }
+.seat-setup-last-roll { border: 3px solid #f59e0b; }
+.seat-setup-controls { overflow: auto; padding: 0.3rem; }
+.seat-setup-controls h1 { font-size: clamp(0.9rem, 3vw, 1.5rem); font-weight: 900; }
+.seat-setup-controls p { font-size: clamp(0.65rem, 1.5vw, 1rem); }
+.seat-setup-controls [role="alert"] { color: #fca5a5; }
+.seat-setup-dice { width: 100%; height: 45px; flex: none; }
+.seat-setup-dice .dice-scene { padding: 0; transform: scale(0.5); transform-origin: center top; }
 .center-dealer { border: 3px solid #f59e0b; }
 .center-score-row { display: grid; grid-template-columns: 19% minmax(0, 62%) 19%; align-items: center; width: 100%; }
 .center-dealer-slot { justify-self: start; }

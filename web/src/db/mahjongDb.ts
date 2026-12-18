@@ -709,16 +709,21 @@ export class MahjongDatabase extends Dexie {
       const state = match.halfGames[0].state;
       if (state.playerCount !== match.rules.playerCount
         || state.players.length !== match.rules.playerCount
-        || state.dealerIndex !== 0
+        || !Number.isSafeInteger(state.dealerIndex)
+        || state.dealerIndex < 0
+        || state.dealerIndex >= state.players.length
         || state.roundWind !== 0
         || state.roundNumber !== 1
         || state.honba !== 0
         || state.kyotaku !== 0
         || state.ended
-        || state.players.some((player, index) => (
-          player.id !== match.players[index].id || player.name !== match.players[index].name || player.score !== match.rules.initialPoints
+        || (state.declaredRiichiPlayerIds?.length ?? 0) > 0
+        || new Set(state.players.map((player) => player.id)).size !== state.players.length
+        || state.players.some((player) => (
+          !match.players.some((member) => player.id === member.id && player.name === member.name)
+          || player.score !== match.rules.initialPoints
         ))) {
-        throw new Error('The initial half-game state does not match the match setup.');
+        throw new Error('半荘の初期状態が対局設定と一致しません。席・起家・持ち点を確認してください。');
       }
       await this.matches.add(match);
       const existingRoster = await this.getPlayerRoster();

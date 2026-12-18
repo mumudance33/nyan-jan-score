@@ -173,7 +173,7 @@ describe('端末内保存', () => {
         ...makeMatch('invalid').halfGames[0],
         state: { ...makeMatch('invalid').halfGames[0].state, players: [] },
       }],
-    })).rejects.toThrow('initial half-game state');
+    })).rejects.toThrow('半荘の初期状態');
     await database.createMatch(makeMatch('first'));
     expect(await database.getLastSetup()).toMatchObject({ rules, players });
     expect(await database.getPlayerRoster()).toEqual(players);
@@ -185,6 +185,39 @@ describe('端末内保存', () => {
     renamed.halfGames[0].state.players[0].name = 'Updated Player';
     await database.createMatch(renamed);
     expect(await database.getPlayerRoster()).toContainEqual({ id: 'a', name: 'Updated Player' });
+    database.close();
+  });
+
+  it.each([3, 4] as const)('%i人麻雀で登録順と異なる席順と任意の起家を保存する', async (count) => {
+    const database = new MahjongDatabase(name);
+    const members = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, name: id }));
+    const rules = getDefaultRules(count);
+    const now = '2026-01-01T00:00:00.000Z';
+    const order = [members[4], members[2], members[0], members[3]].slice(0, count);
+    const state: RoundState = {
+      playerCount: count, players: order.map((player) => ({ ...player, score: rules.initialPoints })),
+      dealerIndex: count - 1, roundWind: 0, roundNumber: 1, honba: 0, kyotaku: 0, ended: false,
+    };
+    const match: Match = {
+      id: 'seat-match', title: 'test', status: 'IN_PROGRESS', createdAt: now, updatedAt: now, rules, players: members,
+      halfGames: [{ id: 'half', number: 1, startedAt: now, status: 'IN_PROGRESS', state }],
+    };
+    const invalidStates: RoundState[] = [
+      { ...state, dealerIndex: -1 }, { ...state, dealerIndex: count },
+      { ...state, dealerIndex: 1.5 },
+      { ...state, players: state.players.map((player, index) => index === 1 ? state.players[0] : player) },
+      { ...state, players: state.players.map((player, index) => index === 0 ? { ...player, id: 'unknown' } : player) },
+      { ...state, players: state.players.map((player, index) => index === 0 ? { ...player, name: 'wrong' } : player) },
+      { ...state, players: state.players.map((player, index) => index === 0 ? { ...player, score: 0 } : player) },
+      { ...state, declaredRiichiPlayerIds: [state.players[0].id] },
+    ];
+    for (const invalid of invalidStates) {
+      await expect(database.createMatch({ ...match, halfGames: [{ ...match.halfGames[0], state: invalid }] }))
+        .rejects.toThrow('半荘の初期状態');
+    }
+    await database.createMatch(match);
+    expect((await database.getMatch(match.id))?.halfGames[0].state).toEqual(state);
+    expect(await database.getLastSetup()).toMatchObject({ players: members });
     database.close();
   });
 

@@ -50,13 +50,29 @@ afterEach(async () => {
 });
 
 describe('卓中央表示の初期設定', () => {
-  it('新規開始は卓中央で開き、通常表示に切り替えても再開時は卓中央に戻る', async () => {
+  it('場決めで各席を選び、選択した起家で開始して再開する', async () => {
     await click('新しい対局を設定');
+    expect(container.textContent).not.toContain('東家');
     await click('この設定で対局開始');
+    expect(container.querySelector('[aria-label="場決め・親決め"]')).not.toBeNull();
+    expect(storage.matches).toHaveLength(0);
+    const seats = [...container.querySelectorAll<HTMLElement>('.seat-setup-members')];
+    expect(seats).toHaveLength(4);
+    expect([...container.querySelectorAll<HTMLButtonElement>('.seat-setup-seat button')].filter((item) => item.textContent === '親で始める').every((item) => item.disabled)).toBe(true);
+    for (const [index, seat] of seats.entries()) {
+      await act(async () => {
+        const buttons = [...seat.querySelectorAll('button')];
+        buttons[index].click();
+      });
+    }
+    const startButtons = [...container.querySelectorAll<HTMLButtonElement>('.seat-setup-seat button')].filter((item) => item.textContent === '親で始める');
+    await act(async () => { startButtons[2].click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(container.querySelector('[aria-label="卓中央画面"]')).not.toBeNull();
+    expect(storage.matches[0].halfGames[0].state.dealerIndex).toBe(2);
+    expect(container.querySelector('.center-seat-top .center-initial-dealer')).not.toBeNull();
     await click('設定・その他');
-    await click('通常表示に切り替え');
     expect(container.querySelector('[aria-label="卓中央画面"]')).toBeNull();
+    expect(container.textContent).not.toContain('通常表示に切り替え');
     await click('トップ');
     await click('対局を再開');
     expect(container.querySelector('[aria-label="卓中央画面"]')).not.toBeNull();

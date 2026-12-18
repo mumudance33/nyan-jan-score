@@ -51,7 +51,7 @@ async function renderTable(events: RoundEvent[] = [], tableMatch: Match = match)
   await act(async () => {
     root.render(<MahjongTable match={tableMatch} halfGameId="h" events={events} onBack={() => {}}
       onAction={onAction} onCorrection={onCorrection} onRiichi={async () => {}}
-      centerMode onCenterModeChange={() => {}} onUndo={async () => {}} onResume={async () => {}}
+      onUndo={async () => {}} onResume={async () => {}}
       onSettle={async () => {}} busy={false} />);
   });
 }
@@ -433,13 +433,51 @@ describe('卓中央の局入力', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'DRAW', tenpaiPlayerIds: ['A'], riichiPlayerIds: ['B'] });
   });
 
-  it('本場と供託のボタンは修正を保存し、失敗を表示する', async () => {
+  it('本場は直接、供託は選択した人の点数と一緒に修正する', async () => {
     await click(container.querySelector<HTMLButtonElement>('[aria-label="本場を増やす"]')!);
     await click(container.querySelector<HTMLButtonElement>('[aria-label="供託を減らす"]')!);
     expect(onCorrection).toHaveBeenNthCalledWith(1, { honba: 1 });
-    expect(onCorrection).toHaveBeenNthCalledWith(2, { kyotaku: -1 });
+    expect(onCorrection).toHaveBeenCalledTimes(1);
+    await click(button('B'));
+    expect(onCorrection).toHaveBeenNthCalledWith(2, { kyotaku: -1, scores: { B: 1000 } });
+    await click(container.querySelector<HTMLButtonElement>('[aria-label="供託を増やす"]')!);
+    await click(button('C'));
+    expect(onCorrection).toHaveBeenNthCalledWith(3, { kyotaku: 1, scores: { C: -1000 } });
+    await click(container.querySelector<HTMLButtonElement>('[aria-label="供託を増やす"]')!);
+    await click(button('キャンセル'));
+    expect(onCorrection).toHaveBeenCalledTimes(3);
     onCorrection.mockRejectedValueOnce(new Error('保存に失敗'));
     await click(container.querySelector<HTMLButtonElement>('[aria-label="本場を減らす"]')!);
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('保存に失敗');
+  });
+
+  it('この局のリーチ棒を供託修正で減らすことはできない', async () => {
+    const declared: Match = { ...match, halfGames: [{ ...match.halfGames[0],
+      state: { ...state, declaredRiichiPlayerIds: ['A'] } }] };
+    await renderTable([], declared);
+    await click(container.querySelector<HTMLButtonElement>('[aria-label="供託を減らす"]')!);
+    await click(button('A'));
+    expect(onCorrection).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain('リーチ取消');
+  });
+
+  it('供託修正が保存できないときは選択画面にエラーを残す', async () => {
+    onCorrection.mockRejectedValueOnce(new Error('保存に失敗'));
+    await click(container.querySelector<HTMLButtonElement>('[aria-label="供託を増やす"]')!);
+    await click(button('B'));
+    expect(container.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain('保存に失敗');
+    expect(onCorrection).toHaveBeenCalledWith({ kyotaku: 1, scores: { B: -1000 } });
+  });
+
+  it('設定に合計と誤差を表示し、通常表示の切替はない', async () => {
+    await click(button('設定・その他'));
+    expect(container.querySelector('[aria-label="持ち点の調整"]')?.textContent).toContain('持ち点合計 100,000点');
+    expect(container.querySelector('[aria-label="持ち点の調整"]')?.textContent).toContain('供託込み 101,000点');
+    expect(container.querySelector('[aria-label="持ち点の調整"]')?.textContent).toContain('基準との差 1,000点');
+    expect(container.textContent).not.toContain('通常表示に切り替え');
+    expect(button('チョンボ')).toBeTruthy();
+    expect(container.textContent).toContain('直近の記録');
+    await click(button('卓中央へ戻る'));
+    expect(container.querySelector('[aria-label="卓中央画面"]')).not.toBeNull();
   });
 });
