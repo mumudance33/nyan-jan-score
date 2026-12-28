@@ -3,16 +3,17 @@ import type { NewMatchSetup } from './GameSetup';
 import { centerSeat } from '../utils/centerSeats';
 import { rollDice } from '../utils/dice';
 import DiceDisplay from './DiceDisplay';
-import FittedName from './FittedName';
+import FittedText from './FittedText';
 
 interface Props {
   setup: NewMatchSetup;
   busy: boolean;
   onBack: () => void;
+  backLabel?: string;
   onStart: (order: string[], dealerId: string) => Promise<void>;
 }
 
-export default function SeatSetup({ setup, busy, onBack, onStart }: Props) {
+export default function SeatSetup({ setup, busy, onBack, backLabel = '設定へ戻る', onStart }: Props) {
   const [seats, setSeats] = useState<string[]>(() => Array(setup.rules.playerCount).fill(''));
   const [lastRoll, setLastRoll] = useState<{ index: number; dice: [number, number]; sequence: number } | null>(null);
   const [error, setError] = useState('');
@@ -52,13 +53,13 @@ export default function SeatSetup({ setup, busy, onBack, onStart }: Props) {
                     <button key={player.id} type="button" title={player.name} aria-pressed={id === player.id}
                       disabled={busy || (seats.includes(player.id) && player.id !== id)}
                       onClick={() => setSeats((current) => current.map((seat, i) => i === index ? player.id : seat))}>
-                      <FittedName name={player.name} />
+                      <FittedText text={player.name} />
                     </button>
                   ))}
                 </div>
                 <div className="seat-setup-actions">
-                  <button type="button" disabled={busy} onClick={() => roll(index)}>🎲 サイコロ</button>
-                  <button type="button" disabled={busy || !ready} onClick={() => void start(index)}>親で始める</button>
+                  <button type="button" disabled={busy} onClick={() => roll(index)}><FittedText text="🎲 サイコロ" /></button>
+                  <button type="button" disabled={busy || !ready} onClick={() => void start(index)}><FittedText text="親で始める" /></button>
                 </div>
               </div>
             </div>
@@ -70,7 +71,7 @@ export default function SeatSetup({ setup, busy, onBack, onStart }: Props) {
           {lastRoll
             ? <div className="seat-setup-dice" key={lastRoll.sequence}><DiceDisplay result={lastRoll.dice} rolling /></div>
             : <p>サイコロを振ってください</p>}
-          <button type="button" disabled={busy} onClick={onBack}>設定へ戻る</button>
+          <button type="button" disabled={busy} onClick={onBack}>{backLabel}</button>
           {error && <p role="alert">{error}</p>}
         </div>
       </section>

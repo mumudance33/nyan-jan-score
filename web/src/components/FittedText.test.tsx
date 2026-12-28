@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
-import FittedName from './FittedName';
+import FittedText from './FittedText';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -40,7 +40,7 @@ it('名前の長さとボタンのサイズに合わせ、収まる最大の文�
   const root = createRoot(container);
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const render = async (name: string) => {
-    await act(async () => root.render(<button style={{ padding: 0 }}><FittedName name={name} /></button>));
+    await act(async () => root.render(<button style={{ padding: 0 }}><FittedText text={name} /></button>));
     return parseFloat(container.querySelector('span')!.style.fontSize);
   };
   const short = await render('AB');

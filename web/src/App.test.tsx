@@ -6,7 +6,23 @@ import { getDefaultRules } from './constants/rules';
 import type { Match } from './types/mahjong';
 import App from './App';
 
-const storage = vi.hoisted(() => ({ matches: [] as import('./types/mahjong').Match[] }));
+const storage = vi.hoisted(() => ({
+  matches: [] as import('./types/mahjong').Match[],
+  startNextHalf: vi.fn(async (matchId: string, previousId: string, order: string[], dealerId: string) => {
+    const match = storage.matches.find((item) => item.id === matchId);
+    if (!match || !match.halfGames.some((half) => half.id === previousId && half.status === 'SETTLED')) throw new Error('前の半荘が見つかりません');
+    const half = {
+      id: 'next', number: 2, startedAt: '', status: 'IN_PROGRESS' as const,
+      state: {
+        playerCount: match.rules.playerCount,
+        players: order.map((id) => ({ ...match.players.find((player) => player.id === id)!, score: match.rules.initialPoints })),
+        dealerIndex: order.indexOf(dealerId), roundWind: 0 as const, roundNumber: 1, honba: 0, kyotaku: 0, ended: false,
+      },
+    };
+    storage.matches = storage.matches.map((item) => item.id === matchId ? { ...item, halfGames: [...item.halfGames, half] } : item);
+    return half.id;
+  }),
+}));
 vi.mock('./db/mahjongDb', () => ({
   db: {
     getMatches: async () => storage.matches,
@@ -17,6 +33,7 @@ vi.mock('./db/mahjongDb', () => ({
     getMatch: async (id: string) => storage.matches.find((match) => match.id === id),
     getMatchEvents: async () => [],
     createMatch: async (match: import('./types/mahjong').Match) => { storage.matches = [match]; },
+    startNextHalf: storage.startNextHalf,
   },
 }));
 
@@ -32,6 +49,7 @@ async function click(text: string) {
 
 beforeEach(async () => {
   storage.matches = [];
+  storage.startNextHalf.mockClear();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
   container = document.createElement('div');
@@ -78,14 +96,14 @@ describe('卓中央表示の初期設定', () => {
     expect(container.querySelector('[aria-label="卓中央画面"]')).not.toBeNull();
   });
 
-  it('精算済み半荘を開く場合は結果画面を表示する', async () => {
-    const rules = getDefaultRules(4);
-    const players = ['A', 'B', 'C', 'D'].map((name) => ({ id: name, name }));
+  it.each([3, 4] as const)('精算後は%i人分の場決めで待機者を選び、起家を指定して次半荘を開始する', async (count) => {
+    const rules = getDefaultRules(count);
+    const players = ['A', 'B', 'C', 'D', 'E'].map((name) => ({ id: name, name }));
     const match: Match = {
       id: 'm', title: '結果', status: 'IN_PROGRESS', createdAt: '', updatedAt: '', rules, players,
       halfGames: [{
         id: 'h', number: 1, startedAt: '', status: 'SETTLED',
-        state: { playerCount: 4, players: players.map((player) => ({ ...player, score: 25_000 })),
+        state: { playerCount: count, players: players.slice(0, count).map((player) => ({ ...player, score: rules.initialPoints })),
           dealerIndex: 0, roundWind: 0, roundNumber: 1, honba: 0, kyotaku: 0, ended: true },
         settlement: { results: [], remainingKyotaku: 0, totalPointsBeforeZeroAdjustment: 0, zeroSumAdjustment: 0 },
       }],
@@ -100,5 +118,34 @@ describe('卓中央表示の初期設定', () => {
     await click('精算後の結果・次の操作');
     expect(container.querySelector('[aria-label="卓中央画面"]')).toBeNull();
     expect(container.textContent).toContain('次の半荘');
+    await click('次の半荘へ');
+    expect(container.querySelector('[aria-label="場決め・親決め"]')).not.toBeNull();
+    expect(container.textContent).not.toContain('次の半荘の席順・起家');
+    expect(storage.startNextHalf).not.toHaveBeenCalled();
+    await click('精算結果へ戻る');
+    expect(container.textContent).toContain('精算結果');
+    await click('次の半荘へ');
+    const seats = [...container.querySelectorAll<HTMLElement>('.seat-setup-members')];
+    expect(seats).toHaveLength(count);
+    const order = ['E', 'C', 'A', 'B'].slice(0, count);
+    for (const [index, seat] of seats.entries()) {
+      const selected = [...seat.querySelectorAll('button')].find((item) => item.textContent === order[index])!;
+      await act(async () => { selected.click(); });
+    }
+    const startButtons = [...container.querySelectorAll<HTMLButtonElement>('.seat-setup-actions button')]
+      .filter((item) => item.textContent === '親で始める');
+    storage.startNextHalf.mockRejectedValueOnce(new Error('保存に失敗しました'));
+    await act(async () => { startButtons[count - 1].click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('保存に失敗しました');
+    expect(container.querySelector('[aria-label="場決め・親決め"]')).not.toBeNull();
+    expect(storage.matches[0].halfGames).toHaveLength(1);
+    await act(async () => { startButtons[count - 1].click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(storage.startNextHalf).toHaveBeenCalledWith('m', 'h', order, order[count - 1]);
+    expect(storage.matches[0].halfGames).toHaveLength(2);
+    expect(storage.matches[0].halfGames[1].state.players.map((player) => player.id)).toEqual(order);
+    expect(storage.matches[0].halfGames[1].state.dealerIndex).toBe(count - 1);
+    expect(container.querySelector('[aria-label="卓中央画面"]')).not.toBeNull();
+    expect(container.querySelector('.center-initial-dealer')?.closest('.center-seat')?.querySelector('.center-player-name')?.textContent)
+      .toContain(order[count - 1]);
   });
 });

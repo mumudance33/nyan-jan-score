@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 
-export default function FittedName({ name }: { name: string }) {
+export default function FittedText({ text: value }: { text: string }) {
   const ref = useRef<HTMLSpanElement>(null);
 
   useLayoutEffect(() => {
@@ -39,7 +39,7 @@ export default function FittedName({ name }: { name: string }) {
       window.removeEventListener('resize', resize);
       document.fonts?.removeEventListener('loadingdone', resize);
     };
-  }, [name]);
+  }, [value]);
 
-  return <span ref={ref} className="seat-setup-name">{name}</span>;
+  return <span ref={ref} className="seat-setup-fitted-text">{value}</span>;
 }

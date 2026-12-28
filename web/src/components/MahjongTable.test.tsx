@@ -96,6 +96,9 @@ describe('卓中央の局入力', () => {
       expect(seat.querySelector('.center-seat-heading .center-player-name')).not.toBeNull();
       expect(seat.querySelector('.center-seat-heading .center-score-differences')).not.toBeNull();
       expect([...seat.querySelectorAll('.center-player-actions button')].map((element) => element.textContent)).toEqual(['リーチ', 'ツモ', 'ロン']);
+      for (const action of seat.querySelectorAll('.center-player-actions button')) {
+        expect(action.querySelector('.seat-setup-fitted-text')?.textContent).toBe(action.textContent);
+      }
       expect(seat.querySelector('.center-seat-heading')?.textContent).not.toMatch(/[東南西北]/);
     }
     expect(container.querySelector('.center-seat-top .center-seat-heading')?.textContent).toContain('親');

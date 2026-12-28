@@ -4,6 +4,7 @@ import { rollDice } from '../utils/dice';
 import { centerSeat } from '../utils/centerSeats';
 import { chooseRiichiSoundIndex, prepareRiichiSound } from '../utils/riichiSound';
 import DiceDialog from './DiceDialog';
+import FittedText from './FittedText';
 
 interface Props {
   state: RoundState;
@@ -208,9 +209,9 @@ export default function CenterTable({ state, rankedPlayers, initialDealerId, win
                 </p>
               </div>
               <div className="center-player-actions">
-                <button type="button" disabled={busy || locked} aria-pressed={declared} onClick={() => void declare(player.id, declared)}>{declared ? 'リーチ取消' : 'リーチ'}</button>
-                <button type="button" disabled={busy || locked} onClick={() => onWin(player.id, rotation, 'TSUMO')}>ツモ</button>
-                <button type="button" disabled={busy || locked} onClick={() => onWin(player.id, rotation, 'RON')}>ロン</button>
+                <button type="button" disabled={busy || locked} aria-pressed={declared} onClick={() => void declare(player.id, declared)}><FittedText text={declared ? 'リーチ取消' : 'リーチ'} /></button>
+                <button type="button" disabled={busy || locked} onClick={() => onWin(player.id, rotation, 'TSUMO')}><FittedText text="ツモ" /></button>
+                <button type="button" disabled={busy || locked} onClick={() => onWin(player.id, rotation, 'RON')}><FittedText text="ロン" /></button>
               </div>
               {riichiEffect?.playerId === player.id && (
                 <div key={riichiEffect.sequence} className="center-riichi-effect" role="status" aria-label={`${player.name}がリーチ`}>

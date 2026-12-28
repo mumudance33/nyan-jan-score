@@ -17,7 +17,7 @@ import {
 import { calculateSettlement } from './utils/settlement';
 import { appVersion, updateApp } from './utils/appUpdate';
 
-type Page = 'HOME' | 'SETUP' | 'SEATS' | 'TABLE' | 'RECORDS';
+type Page = 'HOME' | 'SETUP' | 'SEATS' | 'NEXT_SEATS' | 'TABLE' | 'RECORDS';
 type PreparedMatch = NewMatchSetup & { initialPlayerIds: string[]; dealerId: string };
 
 function localDateKey(date = new Date()): string {
@@ -461,12 +461,21 @@ export default function App() {
     return <RecordsPage matches={matches} playerRoster={playerRoster} onBack={() => setPage('HOME')} onImported={refreshAfterImport} onDelete={deleteMatch} />;
   }
 
+  if (page === 'NEXT_SEATS' && currentMatch && currentHalfGame?.status === 'SETTLED') {
+    return <SeatSetup setup={{ title: currentMatch.title, rules: currentMatch.rules, players: currentMatch.players }}
+      busy={busy} onBack={() => { setError(''); setPage('TABLE'); }} backLabel="精算結果へ戻る"
+      onStart={async (order, dealerId) => {
+        await guardedOperation(() => startNextHalf(order, dealerId));
+        setPage('TABLE');
+      }} />;
+  }
+
   if (page === 'TABLE' && currentMatch && currentHalfGame?.status === 'SETTLED') {
     return <HalfGameResults
       match={currentMatch}
       halfGame={currentHalfGame}
       busy={busy}
-      onNext={(order, dealerId) => guardedOperation(() => startNextHalf(order, dealerId))}
+      onNext={() => setPage('NEXT_SEATS')}
       onFinish={() => guardedOperation(finishCurrentMatch)}
       onBack={() => { setPage('HOME'); setError(''); setStatus(''); void refreshMatches(); }}
     />;

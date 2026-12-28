@@ -48,6 +48,13 @@ describe('場決め・親決め', () => {
       : ['center-seat center-seat-bottom', 'center-seat center-seat-right', 'center-seat center-seat-top', 'center-seat center-seat-left']);
     const startButtons = [...container.querySelectorAll<HTMLButtonElement>('.seat-setup-seat button')]
       .filter((button) => button.textContent === '親で始める');
+    const diceButtons = [...container.querySelectorAll<HTMLButtonElement>('.seat-setup-seat button')]
+      .filter((button) => button.textContent === '🎲 サイコロ');
+    expect(diceButtons).toHaveLength(count);
+    expect(startButtons).toHaveLength(count);
+    for (const action of [...diceButtons, ...startButtons]) {
+      expect(action.querySelector('.seat-setup-fitted-text')?.textContent).toBe(action.textContent);
+    }
     expect(startButtons.every((button) => button.disabled)).toBe(true);
     await select(0, 'E');
     const secondSeat = container.querySelectorAll<HTMLElement>('.seat-setup-members')[1];
