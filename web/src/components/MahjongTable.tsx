@@ -76,6 +76,7 @@ export default function MahjongTable({
   const [scoreWinnerId, setScoreWinnerId] = useState('');
   const [riichiIds, setRiichiIds] = useState<string[]>([]);
   const [tenpaiIds, setTenpaiIds] = useState<string[]>([]);
+  const [drawDealerMoves, setDrawDealerMoves] = useState(true);
   const [abortiveReason, setAbortiveReason] = useState<'KYUUSHU_KYUUHAI' | 'FOUR_WINDS' | 'FOUR_RIICHI' | 'FOUR_KANS'>('KYUUSHU_KYUUHAI');
   const [chonboId, setChonboId] = useState('');
   const [dialogError, setDialogError] = useState('');
@@ -210,6 +211,7 @@ export default function MahjongTable({
     setScoreWinnerId('');
     setRiichiIds([]);
     setTenpaiIds([]);
+    setDrawDealerMoves(true);
     setChonboId(state?.players[0]?.id ?? '');
     setAbortiveReason('KYUUSHU_KYUUHAI');
     setDialogError('');
@@ -835,12 +837,17 @@ export default function MahjongTable({
                   </label>
                 ))}
               </div>
+              <label className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-3 font-semibold">
+                <input type="checkbox" checked={drawDealerMoves} onChange={(event) => setDrawDealerMoves(event.target.checked)} />
+                流局親流れ
+              </label>
+              <p className="text-sm text-slate-600">親のテンパイ・ノーテンにかかわらず、チェックすると親が流れ、外すと連荘します。</p>
               {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 font-bold text-red-800">{dialogError}</p>}
               <div className="flex justify-end gap-2">
                 {centerFlow && <button type="button" onClick={() => setStep('RIICHI')} className={secondaryButtonClass}>リーチ棒修正</button>}
                 <button type="button" onClick={closeDialog} className={secondaryButtonClass}>キャンセル</button>
                 <button type="button" onClick={() => centerFlow
-                  ? showActionPreview({ type: 'DRAW', tenpaiPlayerIds: tenpaiIds, riichiPlayerIds: riichiIds })
+                  ? showActionPreview({ type: 'DRAW', tenpaiPlayerIds: tenpaiIds, riichiPlayerIds: riichiIds, dealerMoves: drawDealerMoves })
                   : setStep('RIICHI')} className={submitButtonClass}>次へ</button>
               </div>
             </div>
@@ -862,7 +869,7 @@ export default function MahjongTable({
                 <button type="button" onClick={() => setStep('DETAILS')} className={secondaryButtonClass}>戻る</button>
                 {centerFlow
                   ? <button type="button" onClick={() => setStep('DETAILS')} className={submitButtonClass}>修正を反映</button>
-                  : <button type="button" disabled={busy} onClick={() => void commitAction({ type: 'DRAW', tenpaiPlayerIds: tenpaiIds, riichiPlayerIds: riichiIds })}
+                  : <button type="button" disabled={busy} onClick={() => void commitAction({ type: 'DRAW', tenpaiPlayerIds: tenpaiIds, riichiPlayerIds: riichiIds, dealerMoves: drawDealerMoves })}
                     className={submitButtonClass}>{busy ? '保存中…' : '確定して局を進める'}</button>}
               </div>
             </div>

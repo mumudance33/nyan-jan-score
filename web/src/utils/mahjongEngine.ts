@@ -134,8 +134,8 @@ function isSouthFinal(state: RoundState): boolean {
   return state.roundWind === 1 && state.roundNumber === state.playerCount;
 }
 
-function moveToNextHand(state: RoundState): void {
-  state.honba = 0;
+function moveToNextHand(state: RoundState, honba: number): void {
+  state.honba = honba;
   state.roundNumber += 1;
   state.dealerIndex = (state.dealerIndex + 1) % state.playerCount;
   if (state.roundNumber > state.playerCount) {
@@ -162,7 +162,7 @@ function finalizeAfterHand(state: RoundState, rules: GameRules, action: RoundAct
     end('AGARI_YAME');
     return;
   }
-  if (isSouthFinal(state) && rules.tenpaiYame && dealerTenpai && isDealerTopAndAboveTarget(state, rules.westExtensionTarget)) {
+  if (isSouthFinal(state) && rules.tenpaiYame && dealerContinues && dealerTenpai && isDealerTopAndAboveTarget(state, rules.westExtensionTarget)) {
     end('TENPAI_YAME');
     return;
   }
@@ -184,7 +184,7 @@ function finalizeAfterHand(state: RoundState, rules: GameRules, action: RoundAct
       state.roundWind = 2;
       state.roundNumber = 1;
       state.dealerIndex = (state.dealerIndex + 1) % state.playerCount;
-      state.honba = 0;
+      state.honba = action.type === 'DRAW' ? state.honba + 1 : 0;
     } else {
       end('SOUTH_END');
     }
@@ -195,7 +195,7 @@ function finalizeAfterHand(state: RoundState, rules: GameRules, action: RoundAct
   if (dealerContinues) {
     state.honba += 1;
   } else {
-    moveToNextHand(state);
+    moveToNextHand(state, action.type === 'DRAW' ? state.honba + 1 : 0);
   }
   if (tobi) end('TOBI');
 }
@@ -392,9 +392,13 @@ export function applyRoundAction(
       advance(state, rules, action, action.winners.some(({ playerId }) => playerId === dealerId));
     }
   } else if (action.type === 'DRAW') {
+    if (action.dealerMoves !== undefined && typeof action.dealerMoves !== 'boolean') {
+      throw new Error('流局時の親流れの指定が正しくありません。');
+    }
     applyDraw(state, rules, action);
     const dealerId = state.players[state.dealerIndex].id;
-    advance(state, rules, action, action.tenpaiPlayerIds.includes(dealerId));
+    advance(state, rules, action, action.dealerMoves === undefined
+      ? action.tenpaiPlayerIds.includes(dealerId) : !action.dealerMoves);
   } else if (action.type === 'ABORTIVE_DRAW') {
     if (action.reason === 'TRIPLE_RON') throw new Error('Triple ron is recorded from the win selection.');
     if (state.playerCount === 3 && ['FOUR_WINDS', 'FOUR_RIICHI'].includes(action.reason)) {

@@ -99,11 +99,12 @@ describe('卓中央表示の初期設定', () => {
   it.each([3, 4] as const)('精算後は%i人分の場決めで待機者を選び、起家を指定して次半荘を開始する', async (count) => {
     const rules = getDefaultRules(count);
     const players = ['A', 'B', 'C', 'D', 'E'].map((name) => ({ id: name, name }));
+    const previousOrder = ['C', 'A', 'B', 'D'].slice(0, count);
     const match: Match = {
       id: 'm', title: '結果', status: 'IN_PROGRESS', createdAt: '', updatedAt: '', rules, players,
       halfGames: [{
         id: 'h', number: 1, startedAt: '', status: 'SETTLED',
-        state: { playerCount: count, players: players.slice(0, count).map((player) => ({ ...player, score: rules.initialPoints })),
+        state: { playerCount: count, players: previousOrder.map((id) => ({ ...players.find((player) => player.id === id)!, score: rules.initialPoints })),
           dealerIndex: 0, roundWind: 0, roundNumber: 1, honba: 0, kyotaku: 0, ended: true },
         settlement: { results: [], remainingKyotaku: 0, totalPointsBeforeZeroAdjustment: 0, zeroSumAdjustment: 0 },
       }],
@@ -127,6 +128,11 @@ describe('卓中央表示の初期設定', () => {
     await click('次の半荘へ');
     const seats = [...container.querySelectorAll<HTMLElement>('.seat-setup-members')];
     expect(seats).toHaveLength(count);
+    expect(seats.map((seat) => seat.querySelector('button[aria-pressed="true"]')?.textContent)).toEqual(previousOrder);
+    for (const seat of seats) {
+      const selected = seat.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')!;
+      await act(async () => { selected.click(); });
+    }
     const order = ['E', 'C', 'A', 'B'].slice(0, count);
     for (const [index, seat] of seats.entries()) {
       const selected = [...seat.querySelectorAll('button')].find((item) => item.textContent === order[index])!;

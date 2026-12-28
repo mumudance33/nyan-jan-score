@@ -56,6 +56,33 @@ describe('端末内保存', () => {
     database.close();
   });
 
+  it.each([true, false])('流局の親流れ指定 %s を共有・バックアップから復元する', async (dealerMoves) => {
+    const database = new MahjongDatabase(name);
+    const rules = getDefaultRules(4);
+    const players = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id }));
+    const now = '2026-01-01T00:00:00.000Z';
+    const state: RoundState = {
+      playerCount: 4, players: players.map((player) => ({ ...player, score: rules.initialPoints })),
+      dealerIndex: 0, roundWind: 0, roundNumber: 1, honba: 0, kyotaku: 0, ended: false,
+    };
+    const match: Match = {
+      id: 'draw-match', title: 'test', status: 'IN_PROGRESS', createdAt: now, updatedAt: now, rules, players,
+      halfGames: [{ id: 'half', number: 1, startedAt: now, status: 'IN_PROGRESS', state }],
+    };
+    await database.createMatch(match);
+    const draw = applyRoundAction(state, rules, { type: 'DRAW', tenpaiPlayerIds: [], dealerMoves },
+      { id: 'draw', matchId: match.id, halfGameId: 'half', occurredAt: now });
+    await database.commitRound(match.id, 'half', draw.state, draw.event);
+    const backup = await database.exportBackup();
+    const share = await database.exportMatch(match.id);
+    await database.importMatch(share);
+    expect(await database.getMatchEvents(match.id)).toEqual([draw.event]);
+    await database.importBackup(backup);
+    expect(await database.getMatchEvents(match.id)).toEqual([draw.event]);
+    expect((await database.getMatch(match.id))?.halfGames[0].state).toEqual(draw.state);
+    database.close();
+  });
+
   it('v1の設定データを残したまま対局用スキーマへ更新する', async () => {
     const legacy = new Dexie(name);
     legacy.version(1).stores({ settings: 'key' });

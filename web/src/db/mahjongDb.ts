@@ -140,6 +140,7 @@ function isRoundAction(value: unknown): boolean {
   if (value.type === 'DRAW') {
     return isStringArray(value.tenpaiPlayerIds)
       && new Set(value.tenpaiPlayerIds).size === value.tenpaiPlayerIds.length
+      && (value.dealerMoves === undefined || typeof value.dealerMoves === 'boolean')
       && (value.riichiPlayerIds === undefined
         || (isStringArray(value.riichiPlayerIds) && new Set(value.riichiPlayerIds).size === value.riichiPlayerIds.length));
   }

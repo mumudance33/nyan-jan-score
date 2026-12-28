@@ -10,11 +10,13 @@ interface Props {
   busy: boolean;
   onBack: () => void;
   backLabel?: string;
+  initialSeats?: string[];
   onStart: (order: string[], dealerId: string) => Promise<void>;
 }
 
-export default function SeatSetup({ setup, busy, onBack, backLabel = '設定へ戻る', onStart }: Props) {
-  const [seats, setSeats] = useState<string[]>(() => Array(setup.rules.playerCount).fill(''));
+export default function SeatSetup({ setup, busy, onBack, backLabel = '設定へ戻る', initialSeats, onStart }: Props) {
+  const [seats, setSeats] = useState<string[]>(() =>
+    Array.from({ length: setup.rules.playerCount }, (_, index) => initialSeats?.[index] ?? ''));
   const [lastRoll, setLastRoll] = useState<{ index: number; dice: [number, number]; sequence: number } | null>(null);
   const [error, setError] = useState('');
   const ready = seats.every(Boolean) && new Set(seats).size === seats.length;
@@ -52,7 +54,7 @@ export default function SeatSetup({ setup, busy, onBack, backLabel = '設定へ�
                   {setup.players.map((player) => (
                     <button key={player.id} type="button" title={player.name} aria-pressed={id === player.id}
                       disabled={busy || (seats.includes(player.id) && player.id !== id)}
-                      onClick={() => setSeats((current) => current.map((seat, i) => i === index ? player.id : seat))}>
+                      onClick={() => setSeats((current) => current.map((seat, i) => i === index ? (seat === player.id ? '' : player.id) : seat))}>
                       <FittedText text={player.name} />
                     </button>
                   ))}
@@ -67,7 +69,7 @@ export default function SeatSetup({ setup, busy, onBack, backLabel = '設定へ�
         })}
         <div className="center-controls seat-setup-controls">
           <h1>場決め・親決め</h1>
-          <p>各席で名前を選び、起家が「親で始める」を押してください。</p>
+          <p>各席で名前を選び、起家が「親で始める」を押してください。選択した名前をもう一度押すと解除できます。</p>
           {lastRoll
             ? <div className="seat-setup-dice" key={lastRoll.sequence}><DiceDisplay result={lastRoll.dice} rolling /></div>
             : <p>サイコロを振ってください</p>}

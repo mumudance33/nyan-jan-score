@@ -12,9 +12,9 @@ let root: Root;
 let onStart: ReturnType<typeof vi.fn>;
 const players = ['A', 'B', 'C', 'D', 'E'].map((name) => ({ id: name, name }));
 
-async function render(count: PlayerCount) {
+async function render(count: PlayerCount, initialSeats?: string[]) {
   await act(async () => root.render(<SeatSetup setup={{ title: '', rules: getDefaultRules(count), players }}
-    busy={false} onBack={() => {}} onStart={onStart} />));
+    busy={false} initialSeats={initialSeats} onBack={() => {}} onStart={onStart} />));
 }
 
 async function select(index: number, id: string) {
@@ -63,6 +63,30 @@ describe('場決め・親決め', () => {
     expect(startButtons.every((button) => !button.disabled)).toBe(true);
     await act(async () => { startButtons[1].click(); });
     expect(onStart).toHaveBeenCalledWith(['E', 'A', 'B', 'C'].slice(0, count), 'A');
+  });
+
+  it.each([3, 4] as const)('%i人の前回席を選択し、解除・入れ替えできる', async (count) => {
+    const initial = ['C', 'A', 'B', 'D'].slice(0, count);
+    await render(count, initial);
+    const groups = [...container.querySelectorAll<HTMLElement>('.seat-setup-members')];
+    const selected = () => groups.map((group) => group.querySelector('button[aria-pressed="true"]')?.textContent ?? '');
+    const starts = [...container.querySelectorAll<HTMLButtonElement>('.seat-setup-actions button')]
+      .filter((button) => button.textContent === '親で始める');
+    expect(selected()).toEqual(initial);
+    expect(starts.every((button) => !button.disabled)).toBe(true);
+    await act(async () => { starts[0].click(); });
+    expect(onStart).toHaveBeenLastCalledWith(initial, 'C');
+    await select(0, 'C');
+    expect(selected()[0]).toBe('');
+    expect(starts.every((button) => button.disabled)).toBe(true);
+    expect([...groups[1].querySelectorAll('button')].find((button) => button.textContent === 'C')?.disabled).toBe(false);
+    await select(1, 'A');
+    await select(0, 'A');
+    await select(1, 'C');
+    expect(selected()).toEqual(['A', 'C', ...initial.slice(2)]);
+    expect(starts.every((button) => !button.disabled)).toBe(true);
+    await act(async () => { starts[1].click(); });
+    expect(onStart).toHaveBeenLastCalledWith(['A', 'C', ...initial.slice(2)], 'C');
   });
 
   it('各席から振れて最後の席だけを強調し、失敗時は結果を維持する', async () => {

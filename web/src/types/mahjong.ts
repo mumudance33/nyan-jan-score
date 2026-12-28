@@ -103,7 +103,7 @@ export type RoundAction =
       loserId?: string;
       riichiPlayerIds?: string[];
     }
-  | { type: 'DRAW'; tenpaiPlayerIds: string[]; riichiPlayerIds?: string[] }
+  | { type: 'DRAW'; tenpaiPlayerIds: string[]; riichiPlayerIds?: string[]; dealerMoves?: boolean }
   | {
       type: 'ABORTIVE_DRAW';
       reason: 'KYUUSHU_KYUUHAI' | 'FOUR_WINDS' | 'FOUR_RIICHI' | 'FOUR_KANS' | 'TRIPLE_RON';

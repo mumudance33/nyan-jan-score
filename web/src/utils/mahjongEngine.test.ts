@@ -161,6 +161,38 @@ describe('局進行', () => {
     expect(result.dealerIndex).toBe(0);
   });
 
+  it.each([3, 4] as const)('%i人麻雀で流局の親流れ指定と本場加算を反映する', (count) => {
+    const input = state({ playerCount: count, players: structuredClone(players.slice(0, count)), honba: 2 });
+    const moving = run(input, { type: 'DRAW', tenpaiPlayerIds: ['a'], dealerMoves: true });
+    expect(moving.state).toMatchObject({ dealerIndex: 1, roundNumber: 2, honba: 3 });
+    expect(moving.event).toMatchObject({ honbaDelta: 1, action: { dealerMoves: true } });
+    const repeating = run(input, { type: 'DRAW', tenpaiPlayerIds: [], dealerMoves: false });
+    expect(repeating.state).toMatchObject({ dealerIndex: 0, roundNumber: 1, honba: 3 });
+    expect(repeating.event).toMatchObject({ honbaDelta: 1, action: { dealerMoves: false } });
+    const undo = undoRoundProgress(moving.state, moving.event, [], { id: 'undo', matchId: 'match-1', halfGameId: 'half-1' });
+    expect(undo.state).toEqual(input);
+  });
+
+  it('流局親流れで南入・西入しても本場を引き継いで加算する', () => {
+    const east = run(state({ roundNumber: 4, dealerIndex: 3, honba: 2 }), {
+      type: 'DRAW', tenpaiPlayerIds: [], dealerMoves: true,
+    });
+    expect(east.state).toMatchObject({ roundWind: 1, roundNumber: 1, dealerIndex: 0, honba: 3 });
+    const south = run(state({ roundWind: 1, roundNumber: 4, dealerIndex: 3, honba: 2 }), {
+      type: 'DRAW', tenpaiPlayerIds: [], dealerMoves: true,
+    });
+    expect(south.state).toMatchObject({ roundWind: 2, roundNumber: 1, dealerIndex: 0, honba: 3, ended: false });
+  });
+
+  it('親流れを指定した親テンパイではテンパイやめせず南場最終局を終える', () => {
+    const input = state({
+      roundWind: 1, roundNumber: 4, honba: 1,
+      players: players.map((player, index) => ({ ...player, score: index === 0 ? 29_900 : 20_000 })),
+    });
+    const result = run(input, { type: 'DRAW', tenpaiPlayerIds: ['a'], dealerMoves: true });
+    expect(result.state).toMatchObject({ ended: true, endReason: 'SOUTH_END' });
+  });
+
   it('ツモでは親子の支払点数と4麻の本場を支払者ごとに反映する', () => {
     const { state: result } = run(state({ honba: 1 }), {
       type: 'WIN',

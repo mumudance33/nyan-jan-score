@@ -463,6 +463,7 @@ export default function App() {
 
   if (page === 'NEXT_SEATS' && currentMatch && currentHalfGame?.status === 'SETTLED') {
     return <SeatSetup setup={{ title: currentMatch.title, rules: currentMatch.rules, players: currentMatch.players }}
+      initialSeats={currentHalfGame.state.players.map((player) => player.id)}
       busy={busy} onBack={() => { setError(''); setPage('TABLE'); }} backLabel="精算結果へ戻る"
       onStart={async (order, dealerId) => {
         await guardedOperation(() => startNextHalf(order, dealerId));
