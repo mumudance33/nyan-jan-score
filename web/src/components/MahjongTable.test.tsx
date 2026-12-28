@@ -425,7 +425,9 @@ describe('卓中央の局入力', () => {
 
   it('流局ではリーチ棒を必要な場合だけ修正し、点数差に反映する', async () => {
     await click(button('流局'));
-    expect(input('流局親流れ').checked).toBe(true);
+    expect(input('ノーテン親流れ').checked).toBe(true);
+    expect(input('ノーテン親流れ').closest('div')?.querySelector('h2')?.textContent).toBe('流局を入力');
+    expect(container.textContent).not.toContain('親のテンパイ・ノーテンにかかわらず');
     expect(container.textContent).not.toContain('新しくリーチした人');
     await click(button('リーチ棒修正'));
     await click(input('B'));
@@ -437,17 +439,17 @@ describe('卓中央の局入力', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'DRAW', tenpaiPlayerIds: ['A'], riichiPlayerIds: ['B'], dealerMoves: true });
   });
 
-  it('流局親流れを解除して確定でき、次回は再びオンになる', async () => {
+  it('ノーテン親流れを解除して確定でき、次回は再びオンになる', async () => {
     await click(button('流局'));
-    await click(input('流局親流れ'));
+    await click(input('ノーテン親流れ'));
     await click(button('次へ'));
     await click(button('戻る'));
-    expect(input('流局親流れ').checked).toBe(false);
+    expect(input('ノーテン親流れ').checked).toBe(false);
     await click(button('次へ'));
     await click(button('確定して局を進める'));
     expect(onAction).toHaveBeenCalledWith({ type: 'DRAW', tenpaiPlayerIds: [], riichiPlayerIds: [], dealerMoves: false });
     await click(button('流局'));
-    expect(input('流局親流れ').checked).toBe(true);
+    expect(input('ノーテン親流れ').checked).toBe(true);
   });
 
   it('本場は直接、供託は選択した人の点数と一緒に修正する', async () => {

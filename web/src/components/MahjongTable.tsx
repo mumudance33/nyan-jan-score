@@ -26,15 +26,18 @@ type ActionStep = 'DETAILS' | 'RIICHI' | 'PREVIEW';
 const WINDS = ['東', '南', '西', '北'];
 const YAKUMAN_OPTIONS = LIMITS.filter((option) => option.value.limit === 'YAKUMAN');
 const MAIN_LIMIT_OPTIONS = LIMITS.filter((option) => option.value.limit !== 'YAKUMAN' || !option.value.yakumanMultiplier);
-function Modal({ title, children, onClose, winLayout = false, centerWin = false, centerHorizontalWin = false, rotation = 0 }: { title: string; children: ReactNode; onClose: () => void; winLayout?: boolean; centerWin?: boolean; centerHorizontalWin?: boolean; rotation?: number }) {
+function Modal({ title, children, onClose, headerAction, winLayout = false, centerWin = false, centerHorizontalWin = false, rotation = 0 }: { title: string; children: ReactNode; onClose: () => void; headerAction?: ReactNode; winLayout?: boolean; centerWin?: boolean; centerHorizontalWin?: boolean; rotation?: number }) {
   return (
     <div className={`fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-5 ${rotation ? 'rotated-modal-overlay' : ''}`} role="presentation">
       <section role="dialog" aria-modal="true" aria-label={title}
         style={rotation ? { transform: `translate(-50%, -50%) rotate(${rotation}deg)` } : undefined}
         className={`max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-5 text-slate-900 shadow-2xl sm:rounded-3xl sm:p-7 ${winLayout ? 'win-dialog' : ''} ${centerWin ? 'win-dialog-center' : ''} ${centerHorizontalWin ? 'win-dialog-center-horizontal' : ''} ${rotation ? `rotated-modal ${rotation === 180 ? 'rotated-modal-half' : 'rotated-modal-quarter'}` : ''}`}>
-        {!centerWin && <div className={`mb-5 flex items-center justify-between gap-4 ${winLayout ? 'win-dialog-header' : ''}`}>
-          <h2 className="text-2xl font-black text-slate-900">{title}</h2>
-          <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold">閉じる</button>
+        {!centerWin && <div className={`mb-5 flex items-center justify-between ${headerAction ? 'gap-2' : 'gap-4'} ${winLayout ? 'win-dialog-header' : ''}`}>
+          <div className="flex items-center gap-2">
+            <h2 className={`${headerAction ? 'text-xl sm:text-2xl whitespace-nowrap' : 'text-2xl'} font-black text-slate-900`}>{title}</h2>
+            {headerAction}
+          </div>
+          <button type="button" onClick={onClose} className={`min-h-11 shrink-0 rounded-xl border border-slate-300 ${headerAction ? 'px-3' : 'px-4'} font-bold`}>閉じる</button>
         </div>}
         {children}
       </section>
@@ -76,7 +79,7 @@ export default function MahjongTable({
   const [scoreWinnerId, setScoreWinnerId] = useState('');
   const [riichiIds, setRiichiIds] = useState<string[]>([]);
   const [tenpaiIds, setTenpaiIds] = useState<string[]>([]);
-  const [drawDealerMoves, setDrawDealerMoves] = useState(true);
+  const [notenDealerMoves, setNotenDealerMoves] = useState(true);
   const [abortiveReason, setAbortiveReason] = useState<'KYUUSHU_KYUUHAI' | 'FOUR_WINDS' | 'FOUR_RIICHI' | 'FOUR_KANS'>('KYUUSHU_KYUUHAI');
   const [chonboId, setChonboId] = useState('');
   const [dialogError, setDialogError] = useState('');
@@ -211,7 +214,7 @@ export default function MahjongTable({
     setScoreWinnerId('');
     setRiichiIds([]);
     setTenpaiIds([]);
-    setDrawDealerMoves(true);
+    setNotenDealerMoves(true);
     setChonboId(state?.players[0]?.id ?? '');
     setAbortiveReason('KYUUSHU_KYUUHAI');
     setDialogError('');
@@ -824,7 +827,13 @@ export default function MahjongTable({
       )}
 
       {dialog === 'DRAW' && (
-        <Modal title={step === 'DETAILS' ? '流局を入力' : step === 'RIICHI' ? 'この局のリーチは？' : '点数の確認'} onClose={closeDialog}>
+        <Modal title={step === 'DETAILS' ? '流局を入力' : step === 'RIICHI' ? 'この局のリーチは？' : '点数の確認'} onClose={closeDialog}
+          headerAction={step === 'DETAILS' && (
+            <label className="flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap font-semibold">
+              <input type="checkbox" checked={notenDealerMoves} onChange={(event) => setNotenDealerMoves(event.target.checked)} />
+              ノーテン親流れ
+            </label>
+          )}>
           {step === 'DETAILS' ? (
             <div className="space-y-4">
               <p className="font-bold">テンパイ者を選択（0人または全員なら罰符なし）</p>
@@ -837,17 +846,12 @@ export default function MahjongTable({
                   </label>
                 ))}
               </div>
-              <label className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-3 font-semibold">
-                <input type="checkbox" checked={drawDealerMoves} onChange={(event) => setDrawDealerMoves(event.target.checked)} />
-                流局親流れ
-              </label>
-              <p className="text-sm text-slate-600">親のテンパイ・ノーテンにかかわらず、チェックすると親が流れ、外すと連荘します。</p>
               {dialogError && <p role="alert" className="rounded-xl bg-red-50 p-3 font-bold text-red-800">{dialogError}</p>}
               <div className="flex justify-end gap-2">
                 {centerFlow && <button type="button" onClick={() => setStep('RIICHI')} className={secondaryButtonClass}>リーチ棒修正</button>}
                 <button type="button" onClick={closeDialog} className={secondaryButtonClass}>キャンセル</button>
                 <button type="button" onClick={() => centerFlow
-                  ? showActionPreview({ type: 'DRAW', tenpaiPlayerIds: tenpaiIds, riichiPlayerIds: riichiIds, dealerMoves: drawDealerMoves })
+                  ? showActionPreview({ type: 'DRAW', tenpaiPlayerIds: tenpaiIds, riichiPlayerIds: riichiIds, dealerMoves: notenDealerMoves })
                   : setStep('RIICHI')} className={submitButtonClass}>次へ</button>
               </div>
             </div>
@@ -869,7 +873,7 @@ export default function MahjongTable({
                 <button type="button" onClick={() => setStep('DETAILS')} className={secondaryButtonClass}>戻る</button>
                 {centerFlow
                   ? <button type="button" onClick={() => setStep('DETAILS')} className={submitButtonClass}>修正を反映</button>
-                  : <button type="button" disabled={busy} onClick={() => void commitAction({ type: 'DRAW', tenpaiPlayerIds: tenpaiIds, riichiPlayerIds: riichiIds, dealerMoves: drawDealerMoves })}
+                  : <button type="button" disabled={busy} onClick={() => void commitAction({ type: 'DRAW', tenpaiPlayerIds: tenpaiIds, riichiPlayerIds: riichiIds, dealerMoves: notenDealerMoves })}
                     className={submitButtonClass}>{busy ? '保存中…' : '確定して局を進める'}</button>}
               </div>
             </div>

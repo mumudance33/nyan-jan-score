@@ -397,8 +397,7 @@ export function applyRoundAction(
     }
     applyDraw(state, rules, action);
     const dealerId = state.players[state.dealerIndex].id;
-    advance(state, rules, action, action.dealerMoves === undefined
-      ? action.tenpaiPlayerIds.includes(dealerId) : !action.dealerMoves);
+    advance(state, rules, action, action.tenpaiPlayerIds.includes(dealerId) || action.dealerMoves === false);
   } else if (action.type === 'ABORTIVE_DRAW') {
     if (action.reason === 'TRIPLE_RON') throw new Error('Triple ron is recorded from the win selection.');
     if (state.playerCount === 3 && ['FOUR_WINDS', 'FOUR_RIICHI'].includes(action.reason)) {

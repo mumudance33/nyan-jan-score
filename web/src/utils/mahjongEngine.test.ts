@@ -163,12 +163,16 @@ describe('局進行', () => {
 
   it.each([3, 4] as const)('%i人麻雀で流局の親流れ指定と本場加算を反映する', (count) => {
     const input = state({ playerCount: count, players: structuredClone(players.slice(0, count)), honba: 2 });
-    const moving = run(input, { type: 'DRAW', tenpaiPlayerIds: ['a'], dealerMoves: true });
+    const moving = run(input, { type: 'DRAW', tenpaiPlayerIds: ['b'], dealerMoves: true });
     expect(moving.state).toMatchObject({ dealerIndex: 1, roundNumber: 2, honba: 3 });
     expect(moving.event).toMatchObject({ honbaDelta: 1, action: { dealerMoves: true } });
     const repeating = run(input, { type: 'DRAW', tenpaiPlayerIds: [], dealerMoves: false });
     expect(repeating.state).toMatchObject({ dealerIndex: 0, roundNumber: 1, honba: 3 });
     expect(repeating.event).toMatchObject({ honbaDelta: 1, action: { dealerMoves: false } });
+    for (const dealerMoves of [true, false]) {
+      const tenpai = run(input, { type: 'DRAW', tenpaiPlayerIds: ['a'], dealerMoves });
+      expect(tenpai.state).toMatchObject({ dealerIndex: 0, roundNumber: 1, honba: 3 });
+    }
     const undo = undoRoundProgress(moving.state, moving.event, [], { id: 'undo', matchId: 'match-1', halfGameId: 'half-1' });
     expect(undo.state).toEqual(input);
   });
@@ -184,13 +188,15 @@ describe('局進行', () => {
     expect(south.state).toMatchObject({ roundWind: 2, roundNumber: 1, dealerIndex: 0, honba: 3, ended: false });
   });
 
-  it('親流れを指定した親テンパイではテンパイやめせず南場最終局を終える', () => {
+  it('南場最終局の親テンパイではノーテン親流れ設定にかかわらずテンパイやめする', () => {
     const input = state({
       roundWind: 1, roundNumber: 4, honba: 1,
       players: players.map((player, index) => ({ ...player, score: index === 0 ? 29_900 : 20_000 })),
     });
-    const result = run(input, { type: 'DRAW', tenpaiPlayerIds: ['a'], dealerMoves: true });
-    expect(result.state).toMatchObject({ ended: true, endReason: 'SOUTH_END' });
+    for (const dealerMoves of [true, false]) {
+      const result = run(input, { type: 'DRAW', tenpaiPlayerIds: ['a'], dealerMoves });
+      expect(result.state).toMatchObject({ ended: true, endReason: 'TENPAI_YAME' });
+    }
   });
 
   it('ツモでは親子の支払点数と4麻の本場を支払者ごとに反映する', () => {
